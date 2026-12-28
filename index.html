@@ -210,10 +210,15 @@ views.Categories=function(){
  return '<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Categories</h1></div><div class="card"><label>New category name<input id="newCat" maxlength="24" placeholder="e.g. Education"></label><button class="primary" data-extra="addCategory">Add category</button></div><div class="menu card">'+Object.keys(C).map(c=>'<div class="row"><span>'+esc(c)+'</span>'+(D.customCats.some(x=>x.name===c)?'<button data-cat-delete="'+esc(c)+'">Delete</button>':'<span class="mu">Built-in</span>')+'</div>').join('')+'</div>';
 };
 const upgradeInput=document.createElement('input');upgradeInput.type='file';upgradeInput.accept='.json,application/json';upgradeInput.style.display='none';upgradeInput.id='backupFile';document.body.appendChild(upgradeInput);
-function exportBackup(){
+async function exportBackup(){
  const payload={app:'Daily Expense Tracker',schemaVersion:1,exportedAt:new Date().toISOString(),data:D};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='daily-expenses-backup-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported');
+ const json=JSON.stringify(payload,null,2),filename='daily-expenses-backup-'+day()+'.json';
+ try{
+  const cap=window.Capacitor&&Capacitor.Plugins;
+  if(cap&&cap.Filesystem&&cap.Share){const r=await cap.Filesystem.writeFile({path:filename,data:json,directory:'CACHE',encoding:'utf8'});await cap.Share.share({files:[r.uri],dialogTitle:'Save expense tracker backup'});toast('Backup ready to save');return}
+ }catch(e){}
+ const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported');
 }
 upgradeInput.onchange=async()=>{
  const file=upgradeInput.files&&upgradeInput.files[0];if(!file)return;
@@ -273,6 +278,21 @@ function applyRecurring(){
  save();
 }
 applyRecurring();
+async function scheduleRecurringReminders(){
+ const LN=window.Capacitor&&Capacitor.Plugins.LocalNotifications;if(!LN||!D.recurring.length)return;
+ try{
+  const ids=D.recurring.map(r=>1000+(String(r.id).split('').reduce((a,c)=>((a*31+c.charCodeAt(0))>>>0),7)%2000000000));
+  await LN.cancel({notifications:ids.map(id=>({id}))});
+  const now=new Date(),notifications=[];
+  D.recurring.forEach((r,i)=>{
+   let y=now.getFullYear(),m=now.getMonth(),at=new Date(y,m,Number(r.day)||1,9,0,0);
+   if(at<=now)at=new Date(y,m+1,Number(r.day)||1,9,0,0);
+   notifications.push({id:ids[i],title:'Recurring expense due',body:r.item+' · '+inr(Number(r.amt)),schedule:{at,allowWhileIdle:true}});
+  });
+  const p=await LN.requestPermissions();if(p.display==='granted')await LN.schedule({notifications});
+ }catch(e){}
+}
+scheduleRecurringReminders();
 const upgradeStyle=document.createElement('style');upgradeStyle.textContent=
 '.feature-link{min-height:34px;padding:4px 0;background:transparent;color:#c9c8ff;border:0}.quick-row{display:grid;grid-template-columns:1fr 110px;gap:8px}.quick-row input{min-height:42px}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin:14px 0}.calendar>b{padding:8px 0;color:var(--mu)}.calendar button{min-height:56px;padding:4px 1px;font-size:14px}.calendar small{display:block;font-size:9px;color:var(--ac);overflow:hidden}.calendar .today,.calendar .selected{outline:2px solid var(--ac)}.calendar button small{white-space:nowrap}.card label{display:block;margin:8px 0}.card label input,.card label select{margin-top:5px}.menu .row{padding:10px 0;border-bottom:1px solid #8883}.menu .row:last-child{border:0}';
 document.head.appendChild(upgradeStyle);

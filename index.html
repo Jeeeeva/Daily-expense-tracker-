@@ -175,7 +175,7 @@ D.salaryStart=D.salaryStart||day().slice(0,7);
 D.salaryDay=Math.min(28,Math.max(1,Number(D.salaryDay)||1));
 D.customCats=Array.isArray(D.customCats)?D.customCats:[];
 D.recurring=Array.isArray(D.recurring)?D.recurring:[];
-let calMonth=day().slice(0,7);
+let calMonth=day().slice(0,7),editingRecurring=null;
 const monthKey=d=>String(d).slice(0,7);
 const monthOffset=(a,b)=>{const x=a.split('-').map(Number),y=b.split('-').map(Number);return (y[0]-x[0])*12+y[1]-x[1]};
 const salaryCount=()=>Math.max(0,monthOffset(D.salaryStart,day().slice(0,7))+((+day().slice(8)>=D.salaryDay)?1:0));
@@ -254,7 +254,8 @@ document.onclick=async function(e){
  if(d.extra==='addRecurring'){
   const item=$('recItem').value.trim(),amt=Number($('recAmt').value),cat=$('recCat').value,dd=Number($('recDay').value);
   if(!item||!(amt>0)||dd<1||dd>28)return toast('Check recurring expense details.');
-  D.recurring.push({id:String(Date.now()),item,amt,cat,day:dd});save();applyRecurring();show();toast('Recurring expense saved');return;
+  if(editingRecurring!==null){D.recurring[editingRecurring]={...D.recurring[editingRecurring],item,amt,cat,day:dd};editingRecurring=null}else D.recurring.push({id:String(Date.now()),item,amt,cat,day:dd});
+  save();applyRecurring();scheduleRecurringReminders();show();toast('Recurring expense saved');return;
  }
  if(d.extra==='calPrev'||d.extra==='calNext'){
   const [y,m]=calMonth.split('-').map(Number),dt=new Date(y,m-1+(d.extra==='calNext'?1:-1),1);calMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');show(true);return;

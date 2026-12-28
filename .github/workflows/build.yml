@@ -34,7 +34,14 @@ jobs:
           p.write_text(s)
           PY
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+      - name: Verify Android signing certificate
+        run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA-1:'
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Verify APK signing certificate
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate SHA-1 digest|Signer #1 certificate SHA-256 digest'
       - uses: actions/upload-artifact@v4
         with:
           name: daily-expenses-apk

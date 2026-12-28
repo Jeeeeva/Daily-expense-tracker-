@@ -36,6 +36,25 @@ jobs:
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: Verify Android signing certificate
         run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA-1:'
+      - name: Force app debug signing key
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
+              }
+          }
+          GRADLE
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - name: Verify APK signing certificate
         run: |

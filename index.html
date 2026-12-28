@@ -93,14 +93,16 @@ nav .on,#splash div{text-shadow:none}#splash img{animation:pop .8s both}
 const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast snack biryani dosa food juice'],Fuel:['Fuel','#fff0b3','petrol diesel fuel cng'],Transport:['Travel','#d6e6ff','auto cab uber ola bus metro train rapido taxi parking toll flight'],Groceries:['Grocery','#d5f3d9','grocery groceries milk vegetables fruits eggs rice blinkit zepto'],Bills:['Bills','#eaddff','bill rent electricity water wifi internet recharge emi gas'],Shopping:['Shop','#ffdcec','shirt shoes clothes amazon flipkart shopping'],Health:['Health','#ffd2d2','medicine doctor pharmacy hospital gym'],Entertainment:['Fun','#cdf1ff','movie netflix spotify game concert'],Bike:['Bike','#e3f7c4','bike service helmet chain lube tyre microfiber'],Other:['Other','#e8e8ef','']};
 const Col={Food:'#f5b942',Fuel:'#60a5fa',Transport:'#38bdf8',Groceries:'#4ade80',Bills:'#fb923c',Shopping:'#a78bfa',Health:'#34d399',Entertainment:'#fb7185',Bike:'#a3b4cc',Other:'#94a3b8'};let period='Month';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let appStarted=false;
 function showStartupError(error){
+ if(appStarted){console.error('Runtime error after startup',error);return;}
  console.error('Expense tracker startup error',error);
  const v=document.getElementById('v');
  if(!v)return;
  const message=String(error&&error.message||error||'Unknown startup error');
  v.innerHTML='<div class="card" style="margin-top:24px"><h2>App could not start</h2><p>Saved expenses have not been deleted. Do not clear app data or uninstall the app.</p><p class="mu">Startup error: '+message.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')+'</p><button id="exportRecovery" class="primary">Export local data backup</button></div>';
  const btn=document.getElementById('exportRecovery');
- if(btn)btn.onclick=()=>{try{const data=localStorage.getItem('exp')||'{}',blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='expense-tracker-recovery-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(e){alert('Could not export local data: '+e.message)}};
+ if(btn)btn.onclick=()=>{try{const raw=localStorage.getItem('exp')||'{}',parsed=JSON.parse(raw),data=JSON.stringify({app:'Daily Expense Tracker',schemaVersion:1,exportedAt:new Date().toISOString(),data:parsed},null,2),blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='expense-tracker-recovery-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(e){alert('Could not export local data: '+e.message)}};
 }
 window.addEventListener('error',e=>showStartupError(e.error||e.message));
 window.addEventListener('unhandledrejection',e=>showStartupError(e.reason));
@@ -228,7 +230,7 @@ upgradeInput.onchange=async()=>{
  const file=upgradeInput.files&&upgradeInput.files[0];if(!file)return;
  try{
   const payload=JSON.parse(await file.text()),data=payload&&payload.data;
-  if(!data||!Array.isArray(data.e)||!data.e.every(x=>x&&Number(x.amt)>0&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)))throw new Error('Invalid backup');
+  if(!data||!Array.isArray(data.e)||!data.e.every(x=>x&&Number(x.amt)>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)))throw new Error('Invalid backup');
   if(!confirm('Restore this backup and replace the data currently stored on this phone? Export a backup first if needed.'))return;
   const safe={...data,e:data.e.map(x=>({...x,amt:Number(x.amt)}))};
   Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,safe);save();location.reload();
@@ -266,7 +268,7 @@ document.onclick=async function(e){
  }
  if(d.caldate){const date=d.caldate;$('calList').innerHTML=items(D.e.filter(x=>x.date===date));$('calList').dataset.date=date;document.querySelectorAll('[data-caldate]').forEach(x=>x.classList.toggle('selected',x.dataset.caldate===date));return}
  if(d.recDelete!==undefined){if(confirm('Delete this recurring rule?')){D.recurring.splice(Number(d.recDelete),1);save();show()}return}
- if(d.recEdit!==undefined){const r=D.recurring[Number(d.recEdit)];if(r){$('recItem').value=r.item;$('recAmt').value=r.amt;$('recCat').value=r.cat;$('recDay').value=r.day;D.recurring.splice(Number(d.recEdit),1);save()}return}
+ if(d.recEdit!==undefined){const r=D.recurring[Number(d.recEdit)];if(r){editingRecurring=Number(d.recEdit);$('recItem').value=r.item;$('recAmt').value=r.amt;$('recCat').value=r.cat;$('recDay').value=r.day}return}
  if(d.catDelete){D.customCats=D.customCats.filter(x=>x.name!==d.catDelete);delete C[d.catDelete];delete P[d.catDelete];save();show();return}
  if(tab==='Calendar'&&d.edit){const x=D.e.find(x=>x.id==d.edit);if(x){f={...x,amt:String(x.amt),picked:true};tab='Add';show(true)}return}
  if(previousClick)await previousClick(e);
@@ -402,7 +404,7 @@ async function initFirebaseCloud(){
  })().catch(e=>{firebaseLoading=null;console.error('Firebase initialization failed',e);setCloudStatus('Cloud services unavailable. Your expenses are still saved on this phone.');throw e});
  return firebaseLoading;
 }
-try{show(true)}catch(e){showStartupError(e)}
+try{show(true);appStarted=true}catch(e){showStartupError(e)}
 remind();
-initFirebaseCloud().then(()=>{if(cloudAuth&&cloudAuth.currentUser)syncCloudOnLogin(cloudAuth.currentUser)}).catch(e=>console.warn('Cloud backup initialisation unavailable',e));
+initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailable',e));
 </script></body></html>

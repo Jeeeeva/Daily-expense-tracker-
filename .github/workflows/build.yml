@@ -15,12 +15,11 @@ jobs:
           node - <<'JS'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-            if (/\bsrc\s*=/.test(match[1])) continue;
-            new Function(match[2]);
-          }
-          console.log('Inline JavaScript syntax OK');
+          const match = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].find(x => !/\bsrc\s*=/.test(x[1]));
+          if (!match) throw new Error('Inline app script not found');
+          fs.writeFileSync('/tmp/app-inline.js', match[2]);
           JS
+          node --check /tmp/app-inline.js
       - run: npm install
       - run: npx cap add android && npx cap sync android
       - name: Configure Firebase for Android

@@ -167,5 +167,117 @@ const fit=()=>document.documentElement.style.zoom=Math.min(screen.width/390,1.15
 function back(){const d=$('dlg');if(d.open)return d.close();if(tab!='Home'){tab='Home';lastBack=0;return show(true)}
 if(Date.now()-lastBack<2000)return App.exitApp();lastBack=Date.now();toast('Press back again to exit')}
 if(App)App.addListener('backButton',back);
+
+/* Expense tracker upgrade: salary, calendar, recurring, custom categories and JSON backup. */
+D.salary=Number(D.salary)||0;
+D.openingBalance=Number(D.openingBalance)||0;
+D.salaryStart=D.salaryStart||day().slice(0,7);
+D.salaryDay=Math.min(28,Math.max(1,Number(D.salaryDay)||1));
+D.customCats=Array.isArray(D.customCats)?D.customCats:[];
+D.recurring=Array.isArray(D.recurring)?D.recurring:[];
+let calMonth=day().slice(0,7);
+const monthKey=d=>String(d).slice(0,7);
+const monthOffset=(a,b)=>{const x=a.split('-').map(Number),y=b.split('-').map(Number);return (y[0]-x[0])*12+y[1]-x[1]};
+const salaryCount=()=>Math.max(0,monthOffset(D.salaryStart,day().slice(0,7))+((+day().slice(8)>=D.salaryDay)?1:0));
+const salaryBalance=()=>D.openingBalance+D.salary*salaryCount()-sum(D.e.filter(x=>x.date>=D.salaryStart+'-01'&&x.date<=day()));
+const customColor=['#8b5cf6','#0ea5e9','#10b981','#f97316','#ec4899','#64748b'];
+D.customCats.forEach((c,i)=>{if(c&&typeof c.name==='string'&&!C[c.name]){C[c.name]=[c.name,customColor[i%customColor.length],''];P[c.name]=P.Other}});
+const oldHome=views.Home,oldSettings=views.Settings;
+views.Home=function(){
+ const base=oldHome();
+ const m=sum(month()),bal=salaryBalance(),inc=D.salary;
+ return base.replace('<div><h3>Today •', '<div class="card"><div class="row"><span>Monthly salary</span><b>'+inr(inc)+'</b></div><div class="row"><span>Available balance (carry-forward)</span><b>'+inr(bal)+'</b></div><div class="row"><span>This month remaining</span><b>'+inr(inc+m*0-m)+'</b></div><button data-tab="Settings" class="feature-link">Configure income</button></div><div class="card"><b>Quick expense</b><div class="quick-row"><input id="quickItem" placeholder="What did you spend on?"><input id="quickAmt" type="number" min="0.01" step="0.01" placeholder="₹ Amount"></div><button class="primary" data-extra="quickSave">Add expense</button></div><div><h3>Today •');
+};
+views.Settings=function(){
+ return oldSettings()+'<h3>Income & balance</h3><div class="card"><label>Monthly salary<input id="salaryInput" type="number" min="0" step="0.01" value="'+D.salary+'"></label><label>Opening balance at start month<input id="openingInput" type="number" min="0" step="0.01" value="'+D.openingBalance+'"></label><label>Salary start month<input id="salaryStartInput" type="month" value="'+D.salaryStart+'"></label><label>Salary credit day (1–28)<input id="salaryDayInput" type="number" min="1" max="28" value="'+D.salaryDay+'"></label><button class="primary" data-extra="saveIncome">Save income settings</button><p class="mu">Balance carries forward as opening balance + salary credits since start − recorded expenses since start. Past salary is not assumed before the selected start month.</p></div><h3>Manage</h3><div class="menu card"><button data-tab="Calendar">Calendar view <span>›</span></button><button data-tab="Recurring">Recurring expenses & reminders <span>›</span></button><button data-tab="Categories">Custom categories <span>›</span></button><button data-extra="backup">Backup all app data (JSON) <span>↓</span></button><button data-extra="restore">Restore backup (JSON) <span>↑</span></button></div>';
+};
+views.Calendar=function(){
+ const [yy,mm]=calMonth.split('-').map(Number),first=new Date(yy,mm-1,1),offset=(first.getDay()+6)%7,days=new Date(yy,mm,0).getDate();
+ const prev=()=>{const d=new Date(yy,mm-2,1);calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');show(true)};
+ const next=()=>{const d=new Date(yy,mm,1);calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');show(true)};
+ let html='<div class="row"><button data-extra="calPrev">‹</button><h1>'+first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h1><button data-extra="calNext">›</button></div><div class="calendar">';
+ ['M','T','W','T','F','S','S'].forEach(x=>html+='<b>'+x+'</b>');
+ for(let i=0;i<offset;i++)html+='<span></span>';
+ for(let d=1;d<=days;d++){const key=calMonth+'-'+String(d).padStart(2,'0'),n=sum(D.e.filter(x=>x.date===key));html+='<button data-caldate="'+key+'" class="'+(key===day()?'today':'')+'">'+d+(n?'<small>'+inr(n)+'</small>':'')+'</button>'}
+ html+='</div><h3>Transactions for selected date</h3><div id="calList">'+items(D.e.filter(x=>x.date===day()).sort((a,b)=>String(b.id).localeCompare(String(a.id))))+'</div>';
+ return '<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Calendar</h1></div>'+html;
+};
+views.Recurring=function(){
+ const list=D.recurring.map((r,i)=>'<div class="card"><div class="row"><b>'+esc(r.item)+'</b><b>'+inr(r.amt)+'</b></div><p class="mu">'+esc(r.cat)+' · every month on day '+r.day+'</p><div class="row"><button data-rec-edit="'+i+'">Edit</button><button data-rec-delete="'+i+'">Delete</button></div></div>').join('');
+ return '<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Recurring expenses</h1></div><div class="card"><label>Description<input id="recItem" placeholder="Rent, Wi-Fi, subscription"></label><label>Amount<input id="recAmt" type="number" min="0.01" step="0.01" placeholder="Amount"></label><label>Category<select id="recCat">'+Object.keys(C).map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Monthly due day<input id="recDay" type="number" min="1" max="28" value="1"></label><button class="primary" data-extra="addRecurring">Save recurring expense</button></div><p class="mu">When you open the app on or after a due date, the expense is added once for that month. Notifications depend on Android notification permission.</p><h3>Your recurring items</h3>'+ (list||'<p class="mu">No recurring expenses configured.</p>');
+};
+views.Categories=function(){
+ return '<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Categories</h1></div><div class="card"><label>New category name<input id="newCat" maxlength="24" placeholder="e.g. Education"></label><button class="primary" data-extra="addCategory">Add category</button></div><div class="menu card">'+Object.keys(C).map(c=>'<div class="row"><span>'+esc(c)+'</span>'+(D.customCats.some(x=>x.name===c)?'<button data-cat-delete="'+esc(c)+'">Delete</button>':'<span class="mu">Built-in</span>')+'</div>').join('')+'</div>';
+};
+const baseShow=show;
+function show(anim){baseShow(anim);if(tab==='Calendar'&&$('calList'))$('calList').innerHTML=items(D.e.filter(x=>x.date===day()));}
+const upgradeInput=document.createElement('input');upgradeInput.type='file';upgradeInput.accept='.json,application/json';upgradeInput.style.display='none';upgradeInput.id='backupFile';document.body.appendChild(upgradeInput);
+function exportBackup(){
+ const payload={app:'Daily Expense Tracker',schemaVersion:1,exportedAt:new Date().toISOString(),data:D};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='daily-expenses-backup-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported');
+}
+upgradeInput.onchange=async()=>{
+ const file=upgradeInput.files&&upgradeInput.files[0];if(!file)return;
+ try{
+  const payload=JSON.parse(await file.text()),data=payload&&payload.data;
+  if(!data||!Array.isArray(data.e)||!data.e.every(x=>x&&Number(x.amt)>0&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)))throw new Error('Invalid backup');
+  if(!confirm('Restore this backup and replace the data currently stored on this phone? Export a backup first if needed.'))return;
+  const safe={...data,e:data.e.map(x=>({...x,amt:Number(x.amt)}))};
+  Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,safe);save();location.reload();
+ }catch(e){toast('Backup could not be restored: invalid file.')}
+ finally{upgradeInput.value=''}
+};
+const previousClick=document.onclick;
+document.onclick=async function(e){
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.extra==='saveIncome'){
+  const salary=Number($('salaryInput').value),opening=Number($('openingInput').value),start=$('salaryStartInput').value,sd=Number($('salaryDayInput').value);
+  if(salary<0||opening<0||!start||sd<1||sd>28)return toast('Check salary settings.');
+  D.salary=salary;D.openingBalance=opening;D.salaryStart=start;D.salaryDay=sd;save();show();toast('Income settings saved');return;
+ }
+ if(d.extra==='quickSave'){
+  const amt=Number($('quickAmt').value),item=$('quickItem').value.trim();
+  if(!(amt>0))return toast('Enter a valid amount.');
+  const x={id:String(Date.now()),amt,item:item||'Quick expense',cat:'Other',pay:'UPI',date:day()};
+  D.e.push(x);save();show();toast('Expense added');return;
+ }
+ if(d.extra==='backup'){exportBackup();return}
+ if(d.extra==='restore'){upgradeInput.click();return}
+ if(d.extra==='addCategory'){
+  const name=$('newCat').value.trim();if(!name||C[name])return toast('Enter a new category name.');
+  D.customCats.push({name});C[name]=[name,customColor[D.customCats.length%customColor.length],''];P[name]=P.Other;save();show();toast('Category added');return;
+ }
+ if(d.extra==='addRecurring'){
+  const item=$('recItem').value.trim(),amt=Number($('recAmt').value),cat=$('recCat').value,dd=Number($('recDay').value);
+  if(!item||!(amt>0)||dd<1||dd>28)return toast('Check recurring expense details.');
+  D.recurring.push({id:String(Date.now()),item,amt,cat,day:dd});save();applyRecurring();show();toast('Recurring expense saved');return;
+ }
+ if(d.extra==='calPrev'||d.extra==='calNext'){
+  const [y,m]=calMonth.split('-').map(Number),dt=new Date(y,m-1+(d.extra==='calNext'?1:-1),1);calMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');show(true);return;
+ }
+ if(d.caldate){const date=d.caldate;$('calList').innerHTML=items(D.e.filter(x=>x.date===date));$('calList').dataset.date=date;document.querySelectorAll('[data-caldate]').forEach(x=>x.classList.toggle('selected',x.dataset.caldate===date));return}
+ if(d.recDelete!==undefined){if(confirm('Delete this recurring rule?')){D.recurring.splice(Number(d.recDelete),1);save();show()}return}
+ if(d.recEdit!==undefined){const r=D.recurring[Number(d.recEdit)];if(r){$('recItem').value=r.item;$('recAmt').value=r.amt;$('recCat').value=r.cat;$('recDay').value=r.day;D.recurring.splice(Number(d.recEdit),1);save()}return}
+ if(d.catDelete){D.customCats=D.customCats.filter(x=>x.name!==d.catDelete);delete C[d.catDelete];delete P[d.catDelete];save();show();return}
+ if(tab==='Calendar'&&d.edit){const x=D.e.find(x=>x.id==d.edit);if(x){f={...x,amt:String(x.amt),picked:true};tab='Add';show(true)}return}
+ if(previousClick)await previousClick(e);
+};
+const oldReminder=remind;
+function applyRecurring(){
+ const now=day(),parts=now.split('-').map(Number);
+ D.recurring.forEach(r=>{
+  const due=parts[2]>=r.day?now.slice(0,7)+'-'+String(r.day).padStart(2,'0'):null;
+  if(!due)return;
+  const key=monthKey(due),exists=D.e.some(x=>x.recurringId===r.id&&monthKey(x.date)===key);
+  if(!exists)D.e.push({id:'rec-'+r.id+'-'+key,amt:Number(r.amt),item:r.item,cat:r.cat,pay:'',date:due,recurringId:r.id});
+ });
+ save();
+}
+applyRecurring();
+const upgradeStyle=document.createElement('style');upgradeStyle.textContent=
+'.feature-link{min-height:34px;padding:4px 0;background:transparent;color:#c9c8ff;border:0}.quick-row{display:grid;grid-template-columns:1fr 110px;gap:8px}.quick-row input{min-height:42px}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin:14px 0}.calendar>b{padding:8px 0;color:var(--mu)}.calendar button{min-height:56px;padding:4px 1px;font-size:14px}.calendar small{display:block;font-size:9px;color:var(--ac);overflow:hidden}.calendar .today,.calendar .selected{outline:2px solid var(--ac)}.calendar button small{white-space:nowrap}.card label{display:block;margin:8px 0}.card label input,.card label select{margin-top:5px}.menu .row{padding:10px 0;border-bottom:1px solid #8883}.menu .row:last-child{border:0}';
+document.head.appendChild(upgradeStyle);
+
 show(true);remind();
 </script></body></html>

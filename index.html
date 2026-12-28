@@ -93,6 +93,17 @@ nav .on,#splash div{text-shadow:none}#splash img{animation:pop .8s both}
 const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast snack biryani dosa food juice'],Fuel:['Fuel','#fff0b3','petrol diesel fuel cng'],Transport:['Travel','#d6e6ff','auto cab uber ola bus metro train rapido taxi parking toll flight'],Groceries:['Grocery','#d5f3d9','grocery groceries milk vegetables fruits eggs rice blinkit zepto'],Bills:['Bills','#eaddff','bill rent electricity water wifi internet recharge emi gas'],Shopping:['Shop','#ffdcec','shirt shoes clothes amazon flipkart shopping'],Health:['Health','#ffd2d2','medicine doctor pharmacy hospital gym'],Entertainment:['Fun','#cdf1ff','movie netflix spotify game concert'],Bike:['Bike','#e3f7c4','bike service helmet chain lube tyre microfiber'],Other:['Other','#e8e8ef','']};
 const Col={Food:'#f5b942',Fuel:'#60a5fa',Transport:'#38bdf8',Groceries:'#4ade80',Bills:'#fb923c',Shopping:'#a78bfa',Health:'#34d399',Entertainment:'#fb7185',Bike:'#a3b4cc',Other:'#94a3b8'};let period='Month';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function showStartupError(error){
+ console.error('Expense tracker startup error',error);
+ const v=document.getElementById('v');
+ if(!v)return;
+ const message=String(error&&error.message||error||'Unknown startup error');
+ v.innerHTML='<div class="card" style="margin-top:24px"><h2>App could not start</h2><p>Saved expenses have not been deleted. Do not clear app data or uninstall the app.</p><p class="mu">Startup error: '+message.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')+'</p><button id="exportRecovery" class="primary">Export local data backup</button></div>';
+ const btn=document.getElementById('exportRecovery');
+ if(btn)btn.onclick=()=>{try{const data=localStorage.getItem('exp')||'{}',blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='expense-tracker-recovery-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(e){alert('Could not export local data: '+e.message)}};
+}
+window.addEventListener('error',e=>showStartupError(e.error||e.message));
+window.addEventListener('unhandledrejection',e=>showStartupError(e.reason));
 let D={e:[],learn:{},budget:0,limit:0,light:false,remind:true,time:'21:30'},tab='Home',f,undo,note='',search='';
 try{Object.assign(D,JSON.parse(localStorage.getItem('exp')||'{}'))}catch(e){note='Could not read saved data.'}
 const save=()=>{try{localStorage.setItem('exp',JSON.stringify(D));scheduleCloudBackup()}catch(e){toast('Could not save. Export a CSV.')}};
@@ -390,6 +401,7 @@ async function initFirebaseCloud(){
  })().catch(e=>{firebaseLoading=null;console.error('Firebase initialization failed',e);setCloudStatus('Cloud services unavailable. Your expenses are still saved on this phone.');throw e});
  return firebaseLoading;
 }
-show(true);remind();
-initFirebaseCloud().then(()=>{if(cloudAuth&&cloudAuth.currentUser)syncCloudOnLogin(cloudAuth.currentUser)}).catch(()=>{});
+try{show(true)}catch(e){showStartupError(e)}
+remind();
+initFirebaseCloud().then(()=>{if(cloudAuth&&cloudAuth.currentUser)syncCloudOnLogin(cloudAuth.currentUser)}).catch(e=>console.warn('Cloud backup initialisation unavailable',e));
 </script></body></html>

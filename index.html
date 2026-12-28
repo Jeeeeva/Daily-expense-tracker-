@@ -356,7 +356,7 @@ async function cloudGoogleSignIn(){
   if(!cloudAuth||!cloudDb)throw new Error('Firebase scripts did not load. Check internet and rebuild.');
   const nativeAuth=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.FirebaseAuthentication;
   if(nativeAuth&&nativeAuth.signInWithGoogle){
-   const result=await nativeAuth.signInWithGoogle();
+   const result=await nativeAuth.signInWithGoogle({useCredentialManager:false});
    const idToken=result&&result.credential&&result.credential.idToken;
    if(!idToken)throw new Error('Google sign-in did not return an ID token.');
    const credential=firebase.auth.GoogleAuthProvider.credential(idToken);

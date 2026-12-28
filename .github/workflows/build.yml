@@ -20,17 +20,17 @@ jobs:
           p=Path("android/build.gradle")
           s=p.read_text()
           if "com.google.gms:google-services" not in s:
-              s=s.replace("dependencies {", "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'")
+              s=s.replace("dependencies {", "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'")
           p.write_text(s)
           p=Path("android/app/build.gradle")
           s=p.read_text()
           if "com.google.gms.google-services" not in s:
-              s += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              s += "\napply plugin: 'com.google.gms.google-services'\n"
           p.write_text(s)
           p=Path("android/variables.gradle")
           s=p.read_text()
           if "rgcfaIncludeGoogle" not in s:
-              s=s.replace("ext {", "ext {\\n    rgcfaIncludeGoogle = true")
+              s=s.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true")
           p.write_text(s)
           PY
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore

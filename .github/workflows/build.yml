@@ -15,8 +15,8 @@ jobs:
           node - <<'JS'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
-            if (/\\bsrc\\s*=/.test(match[1])) continue;
+          for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+            if (/\bsrc\s*=/.test(match[1])) continue;
             new Function(match[2]);
           }
           console.log('Inline JavaScript syntax OK');

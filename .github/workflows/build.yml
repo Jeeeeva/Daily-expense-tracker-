@@ -23,7 +23,7 @@ jobs:
       - name: Check undefined JavaScript variables
         run: |
           npm install --no-save eslint globals
-          cat > /tmp/eslint.config.cjs <<'JS'
+          cat > eslint.config.cjs <<'JS'
           module.exports = [{
             languageOptions: {
               ecmaVersion: "latest",
@@ -33,7 +33,8 @@ jobs:
             rules: { "no-undef": "error" }
           }];
           JS
-          npx eslint --no-config-lookup --config /tmp/eslint.config.cjs /tmp/app-inline.js
+          npx eslint --no-config-lookup --config eslint.config.cjs /tmp/app-inline.js
+          rm eslint.config.cjs
       - run: npm install
       - run: npx cap add android && npx cap sync android
       - name: Configure Firebase for Android

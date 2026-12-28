@@ -10,6 +10,17 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: mkdir -p www && cp index.html www/
+      - name: Check inline JavaScript syntax
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
+            if (/\\bsrc\\s*=/.test(match[1])) continue;
+            new Function(match[2]);
+          }
+          console.log('Inline JavaScript syntax OK');
+          JS
       - run: npm install
       - run: npx cap add android && npx cap sync android
       - name: Configure Firebase for Android

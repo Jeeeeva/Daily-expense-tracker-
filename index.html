@@ -108,6 +108,7 @@ let D={e:[],learn:{},budget:0,limit:0,light:false,remind:true,time:'21:30'},tab=
 try{Object.assign(D,JSON.parse(localStorage.getItem('exp')||'{}'))}catch(e){note='Could not read saved data.'}
 const save=()=>{try{localStorage.setItem('exp',JSON.stringify(D));scheduleCloudBackup()}catch(e){toast('Could not save. Export a CSV.')}};
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const monthKey=date=>String(date||'').slice(0,7);
 const inr=n=>(n<0?'-':'')+(D.cur||'₹')+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:2}),sum=a=>a.reduce((t,x)=>t+x.amt,0);
 const fresh=()=>({amt:'',item:'',cat:'Food',pay:'UPI',date:day(),id:null,picked:false});f=fresh();
 const bar=(p,c)=>`<div class="track"><i style="width:${Math.min(100,p)}%${c?';background:'+c:''}"></i></div>`;

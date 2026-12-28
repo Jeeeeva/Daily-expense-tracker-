@@ -346,7 +346,7 @@ async function backupToCloud(){
  try{
   const root=cloudDb.collection('users').doc(cloudUser.uid).collection('backup');
   const old=await root.get(),json=JSON.stringify(D),chunks=[];
-  for(let i=0;i<json.length;i+=280000)chunks.push(json.slice(i,i+280000));
+  for(let i=0;i<json.length;i+=180000)chunks.push(json.slice(i,i+180000));
   const batch=cloudDb.batch(),keep=new Set(['meta']);
   chunks.forEach((payload,i)=>{const id='chunk_'+String(i).padStart(5,'0');keep.add(id);batch.set(root.doc(id),{payload})});
   old.docs.forEach(doc=>{if(!keep.has(doc.id))batch.delete(doc.ref)});
@@ -405,6 +405,7 @@ async function initFirebaseCloud(){
  return firebaseLoading;
 }
 try{show(true);appStarted=true}catch(e){showStartupError(e)}
+window.addEventListener('online',()=>{if(cloudUser&&cloudReady)scheduleCloudBackup()});
 remind();
 initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailable',e));
 </script></body></html>

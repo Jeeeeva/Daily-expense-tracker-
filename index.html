@@ -267,10 +267,11 @@ document.onclick=async function(e){
   const [y,m]=calMonth.split('-').map(Number),dt=new Date(y,m-1+(d.extra==='calNext'?1:-1),1);calMonth=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');show(true);return;
  }
  if(d.caldate){const date=d.caldate;$('calList').innerHTML=items(D.e.filter(x=>x.date===date));$('calList').dataset.date=date;document.querySelectorAll('[data-caldate]').forEach(x=>x.classList.toggle('selected',x.dataset.caldate===date));return}
- if(d.recDelete!==undefined){if(confirm('Delete this recurring rule?')){D.recurring.splice(Number(d.recDelete),1);save();show()}return}
+ if(d.recDelete!==undefined){if(confirm('Delete this recurring rule?')){D.recurring.splice(Number(d.recDelete),1);save();scheduleRecurringReminders();show()}return}
  if(d.recEdit!==undefined){const r=D.recurring[Number(d.recEdit)];if(r){editingRecurring=Number(d.recEdit);$('recItem').value=r.item;$('recAmt').value=r.amt;$('recCat').value=r.cat;$('recDay').value=r.day}return}
  if(d.catDelete){D.customCats=D.customCats.filter(x=>x.name!==d.catDelete);delete C[d.catDelete];delete P[d.catDelete];save();show();return}
  if(tab==='Calendar'&&d.edit){const x=D.e.find(x=>x.id==d.edit);if(x){f={...x,amt:String(x.amt),picked:true};tab='Add';show(true)}return}
+ if(d.tab&&d.tab!=='Recurring')editingRecurring=null;
  if(previousClick)await previousClick(e);
 };
 const oldReminder=remind;

@@ -288,6 +288,8 @@ const upgradeStyle=document.createElement('style');upgradeStyle.textContent=
 document.head.appendChild(upgradeStyle);
 
 
+/* Remove legacy salary settings; expense tracking does not use income fields. */
+delete D.salary;delete D.openingBalance;delete D.salaryStart;delete D.salaryDay;
 /* Firebase cloud backup: Google authentication + chunked Firestore snapshot. */
 const firebaseConfig={apiKey:"AIzaSyBOaHMOFui3mLjM5WiXm5jbORGzwV5dZNo",authDomain:"daily-expense-tracker-3879b.firebaseapp.com",projectId:"daily-expense-tracker-3879b",appId:"1:899928586264:web:70cdbc6f69fc60e70bab6d"};
 let cloudAuth=null,cloudDb=null,cloudUser=null,cloudReady=false,cloudTimer=null,cloudBusy=false;
@@ -340,7 +342,7 @@ async function syncCloudOnLogin(user){
   const remote=await readCloudBackup();
   if(remote){
    const localHasData=Array.isArray(D.e)&&D.e.length>0;
-   if(localHasData){Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,mergeCloudData(D,remote));}
+   if(localHasData){const localSnapshot=JSON.parse(JSON.stringify(D));const combined=mergeCloudData(localSnapshot,remote);Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,combined);}
    else{Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,remote)}
    localStorage.setItem('exp',JSON.stringify(D));
    setCloudStatus(localHasData?'Local and cloud expenses combined. Saving the merged backup…':'Your cloud backup has been restored to this phone.');

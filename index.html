@@ -209,8 +209,6 @@ views.Recurring=function(){
 views.Categories=function(){
  return '<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Categories</h1></div><div class="card"><label>New category name<input id="newCat" maxlength="24" placeholder="e.g. Education"></label><button class="primary" data-extra="addCategory">Add category</button></div><div class="menu card">'+Object.keys(C).map(c=>'<div class="row"><span>'+esc(c)+'</span>'+(D.customCats.some(x=>x.name===c)?'<button data-cat-delete="'+esc(c)+'">Delete</button>':'<span class="mu">Built-in</span>')+'</div>').join('')+'</div>';
 };
-const baseShow=show;
-function show(anim){baseShow(anim);if(tab==='Calendar'&&$('calList'))$('calList').innerHTML=items(D.e.filter(x=>x.date===day()));}
 const upgradeInput=document.createElement('input');upgradeInput.type='file';upgradeInput.accept='.json,application/json';upgradeInput.style.display='none';upgradeInput.id='backupFile';document.body.appendChild(upgradeInput);
 function exportBackup(){
  const payload={app:'Daily Expense Tracker',schemaVersion:1,exportedAt:new Date().toISOString(),data:D};

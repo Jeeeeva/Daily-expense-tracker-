@@ -10,10 +10,82 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: mkdir -p www && cp index.html www/
+      - name: Check inline JavaScript syntax
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const match = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].find(x => !/\bsrc\s*=/.test(x[1]));
+          if (!match) throw new Error('Inline app script not found');
+          fs.writeFileSync('/tmp/app-inline.js', match[2]);
+          JS
+          node --check /tmp/app-inline.js
+      - name: Check undefined JavaScript variables
+        run: |
+          npm install --no-save eslint globals
+          cat > eslint.config.cjs <<'JS'
+          module.exports = [{
+            languageOptions: {
+              ecmaVersion: "latest",
+              sourceType: "script",
+              globals: { ...require("globals").browser, Capacitor: "readonly" }
+            },
+            rules: { "no-undef": "error" }
+          }];
+          JS
+          npx eslint --no-config-lookup --config eslint.config.cjs /tmp/app-inline.js
+          rm eslint.config.cjs
       - run: npm install
       - run: npx cap add android && npx cap sync android
+      - name: Configure Firebase for Android
+        run: |
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/build.gradle")
+          s=p.read_text()
+          if "com.google.gms:google-services" not in s:
+              s=s.replace("dependencies {", "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'")
+          p.write_text(s)
+          p=Path("android/app/build.gradle")
+          s=p.read_text()
+          if "com.google.gms.google-services" not in s:
+              s += "\napply plugin: 'com.google.gms.google-services'\n"
+          p.write_text(s)
+          p=Path("android/variables.gradle")
+          s=p.read_text()
+          if "rgcfaIncludeGoogle" not in s:
+              s=s.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true")
+          p.write_text(s)
+          PY
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+      - name: Verify Android signing certificate
+        run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA-1:'
+      - name: Force app debug signing key
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
+              }
+          }
+          GRADLE
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Verify APK signing certificate
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: daily-expenses-apk

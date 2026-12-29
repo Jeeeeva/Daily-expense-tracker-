@@ -434,7 +434,7 @@ import { getApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.
 import { initializeAppCheck, CustomProvider } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js';
 
-let aiModel=null,aiInitPromise=null,pendingAction=null;
+let aiModel=null,aiInitPromise=null,pendingAction=null,nativeAppCheckInitialized=false,webAppCheckInitialized=false;
 const escAI=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bridge=()=>window.__expenseAIBridge;
 function history(){return bridge()?.getData()?.chat||[]}
@@ -445,10 +445,9 @@ function initAI(){
  aiInitPromise=(async()=>{
   const nativeAppCheck=window.Capacitor?.Plugins?.FirebaseAppCheck;
   if(!nativeAppCheck)throw new Error('Native Firebase App Check plugin is unavailable. Install the latest Android APK.');
-  await nativeAppCheck.initialize({isTokenAutoRefreshEnabled:true});
+  if(!nativeAppCheckInitialized){await nativeAppCheck.initialize({isTokenAutoRefreshEnabled:true});nativeAppCheckInitialized=true;}
   const app=getApp();
-  const provider=new CustomProvider({getToken:()=>nativeAppCheck.getToken({forceRefresh:false})});
-  initializeAppCheck(app,{provider,isTokenAutoRefreshEnabled:true});
+  if(!webAppCheckInitialized){const provider=new CustomProvider({getToken:()=>nativeAppCheck.getToken({forceRefresh:false})});initializeAppCheck(app,{provider,isTokenAutoRefreshEnabled:true});webAppCheckInitialized=true;}
   const ai=getAI(app,{backend:new GoogleAIBackend()});
   aiModel=getGenerativeModel(ai,{model:'gemini-4-hydrogen',generationConfig:{responseMimeType:'application/json',temperature:0.2}});
   return aiModel;

@@ -200,12 +200,12 @@ D.customCats.forEach((c,i)=>{if(c&&typeof c.name==='string'&&!C[c.name]){C[c.nam
 const oldHome=views.Home,oldSettings=views.Settings;
 views.Home=function(){
  const base=oldHome();
- return base.replace('<div><h3>Today •', '<button class="primary home-add" data-tab="Add">＋ Add Expense</button><div class="card"><b>Quick expense</b><div class="quick-row"><input id="quickItem" placeholder="What did you spend on?"><input id="quickAmt" type="number" min="0.01" step="0.01" placeholder="₹ Amount"></div><button class="primary" data-extra="quickSave">Add expense</button></div><div><h3>Today •');
+ return base.replace('<div><h3>Today •', '<button class="secondary" data-tab="AI">✦ Ask Expense AI</button><div><h3>Today •', '<button class="primary home-add" data-tab="Add">＋ Add Expense</button><div class="card"><b>Quick expense</b><div class="quick-row"><input id="quickItem" placeholder="What did you spend on?"><input id="quickAmt" type="number" min="0.01" step="0.01" placeholder="₹ Amount"></div><button class="primary" data-extra="quickSave">Add expense</button></div><div><h3>Today •');
 };
 D.categoryBudgets=D.categoryBudgets&&typeof D.categoryBudgets==='object'?D.categoryBudgets:{};
 views.Budgets=function(){return `<div class="row"><button data-tab="Settings">‹ Settings</button><h1>Category budgets</h1></div><p class="mu">Set monthly spending limits by category. Leave a limit at zero for no cap.</p>${Object.keys(C).map(c=>{const spent=sum(month().filter(x=>x.cat===c)),limit=Number(D.categoryBudgets[c]||0),pct=limit?spent/limit*100:0;return `<div class="card"><div class="row"><b>${esc(c)}</b><b>${inr(spent)}${limit?' / '+inr(limit):''}</b></div><input data-budget-cat="${esc(c)}" type="number" min="0" step="1" inputmode="decimal" placeholder="Monthly limit" value="${limit||''}"><div class="track"><i style="width:${Math.min(100,pct)}%;background:${pct>100?'#fb7185':'linear-gradient(90deg,#3b82f6,#a855f7)'}"></i></div><span class="mu">${limit?(pct>100?inr(spent-limit)+' over budget':inr(limit-spent)+' remaining'):'No limit set'}</span></div>`}).join('')}`};
 views.Settings=function(){
- return oldSettings()+'<h3>Manage</h3><div class="menu card"><button data-tab="Budgets">Category budgets <span>›</span></button><button data-tab="Calendar">Calendar view <span>›</span></button><button data-tab="Recurring">Recurring expenses & reminders <span>›</span></button><button data-tab="Categories">Custom categories <span>›</span></button><button data-extra="backup">Backup all app data (JSON) <span>↓</span></button><button data-extra="restore">Restore backup (JSON) <span>↑</span></button></div><h3>Cloud backup</h3><div class="card cloud-card"><div class="cloud-head"><div><span class="cloud-kicker">GOOGLE ACCOUNT</span><strong id="cloudAccount" class="cloud-account">Not connected</strong></div><span id="cloudBadge" class="cloud-badge">Not connected</span></div><p id="cloudStatus" class="mu cloud-status">Sign in to enable automatic backup.</p><div class="cloud-actions"><button class="primary" data-extra="cloudSignIn" id="cloudSignIn">Continue with Google</button><button class="secondary" data-extra="cloudSync" id="cloudSync" style="display:none">Back up now</button><button class="secondary" data-extra="cloudSignOut" id="cloudSignOut" style="display:none">Sign out</button></div></div>';
+ return oldSettings()+'<h3>Assistant</h3><div class="menu card"><button data-tab="AI">✦ Expense AI Assistant <span>›</span></button></div><h3>Manage</h3><div class="menu card"><button data-tab="Budgets">Category budgets <span>›</span></button><button data-tab="Calendar">Calendar view <span>›</span></button><button data-tab="Recurring">Recurring expenses & reminders <span>›</span></button><button data-tab="Categories">Custom categories <span>›</span></button><button data-extra="backup">Backup all app data (JSON) <span>↓</span></button><button data-extra="restore">Restore backup (JSON) <span>↑</span></button></div><h3>Cloud backup</h3><div class="card cloud-card"><div class="cloud-head"><div><span class="cloud-kicker">GOOGLE ACCOUNT</span><strong id="cloudAccount" class="cloud-account">Not connected</strong></div><span id="cloudBadge" class="cloud-badge">Not connected</span></div><p id="cloudStatus" class="mu cloud-status">Sign in to enable automatic backup.</p><div class="cloud-actions"><button class="primary" data-extra="cloudSignIn" id="cloudSignIn">Continue with Google</button><button class="secondary" data-extra="cloudSync" id="cloudSync" style="display:none">Back up now</button><button class="secondary" data-extra="cloudSignOut" id="cloudSignOut" style="display:none">Sign out</button></div></div>';
 };
 views.Calendar=function(){
  const [yy,mm]=calMonth.split('-').map(Number),first=new Date(yy,mm-1,1),offset=(first.getDay()+6)%7,days=new Date(yy,mm,0).getDate();
@@ -419,4 +419,92 @@ try{show(true);appStarted=true}catch(e){showStartupError(e)}
 window.addEventListener('online',()=>{if(cloudUser&&cloudReady)scheduleCloudBackup()});
 remind();
 initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailable',e));
-</script></body></html>
+
+/* Expense AI bridge: keeps database operations inside the app, never inside the model. */
+window.__expenseAIBridge={
+ getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:Array.isArray(D.aiChat)?D.aiChat:[]}),
+ addExpenses:(items)=>{if(!Array.isArray(items)||!items.length)throw new Error('No expenses to add.');const allowed=new Set(Object.keys(C));const clean=items.map((x,i)=>{const amount=Number(x.amount),date=/^\\d{4}-\\d{2}-\\d{2}$/.test(String(x.date||''))?String(x.date):day();if(!(amount>0)||!Number.isFinite(amount))throw new Error('Invalid amount in expense '+(i+1));const category=allowed.has(x.category)?x.category:'Other';return{id:String(Date.now())+'-'+i+'-'+Math.random().toString(36).slice(2,7),date,item:String(x.item||'Expense').slice(0,100),amt:amount,cat:category,pay:['UPI','Cash','Card'].includes(x.payment)?x.payment:''}});undo=JSON.stringify(D.e);D.e.push(...clean);save();show();return clean.length},
+ saveChat:(messages)=>{D.aiChat=Array.isArray(messages)?messages.slice(-20):[];save()},
+};
+
+</script>
+<script type="module">
+import { getApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js';
+
+const AI_KEY='expenseAIRecaptchaSiteKey';
+let aiModel=null,aiInitPromise=null,pendingAction=null;
+const escAI=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bridge=()=>window.__expenseAIBridge;
+function history(){return bridge()?.getData()?.chat||[]}
+function store(){bridge()?.saveChat(history())}
+function initAI(){
+ if(aiModel)return Promise.resolve(aiModel);
+ if(aiInitPromise)return aiInitPromise;
+ aiInitPromise=(async()=>{
+  const siteKey=localStorage.getItem(AI_KEY);
+  if(!siteKey)throw new Error('APP_CHECK_SETUP');
+  const app=getApp();
+  initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(siteKey),isTokenAutoRefreshEnabled:true});
+  const ai=getAI(app,{backend:new GoogleAIBackend()});
+  aiModel=getGenerativeModel(ai,{model:'gemini-3.8-flash',generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+  return aiModel;
+ })().catch(e=>{aiInitPromise=null;throw e});
+ return aiInitPromise;
+}
+function chatMarkup(){
+ const key=localStorage.getItem(AI_KEY);
+ if(!key)return `<div class="ai-wrap"><div class="row"><button data-tab="Home">‹ Home</button><h1>Expense AI</h1></div><div class="card"><div class="ai-mark">✦</div><h2>Connect secure AI access</h2><p class="mu">This app uses Gemini through Firebase AI Logic. Before sending private expense details, configure Firebase App Check with a reCAPTCHA Enterprise site key. Do not paste a Gemini API key here.</p><label>reCAPTCHA Enterprise site key<input id="aiSiteKey" autocomplete="off" placeholder="Paste your public site key"></label><button class="primary" id="aiSaveKey">Save and restart</button><p class="mu">Create the key in Google Cloud Console, register it in Firebase App Check for your web app, and allow your app's WebView origin. App Check must be enforced for Firebase AI Logic.</p></div></div>`;
+ const msgs=history().map((m,i)=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}"><div>${escAI(m.text)}</div></div>`).join('');
+ const action=pendingAction? `<div class="ai-pending"><b>Review before saving</b><div>${pendingAction.expenses.map(x=>`<div class="ai-pending-row"><span>${escAI(x.item)} · ${escAI(x.category)} · ${escAI(x.date)}</span><b>${escAI((bridge().getData().currency||'₹')+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><b>Total: ${escAI((bridge().getData().currency||'₹')+pendingAction.expenses.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b><div class="ai-actions"><button class="primary" id="aiConfirm">Confirm and save</button><button class="secondary" id="aiCancel">Cancel</button></div></div>`:'';
+ return `<div class="ai-wrap"><div class="row"><button data-tab="Home">‹ Home</button><h1>Expense AI</h1></div><div class="ai-sub">Ask questions about your spending or describe expenses to add. Your records are sent to Gemini when you chat.</div><div id="aiMessages" class="ai-messages">${msgs||'<div class="ai-empty"><div class="ai-mark">✦</div><b>What would you like to know?</b><p>Try: “Today I spent ₹20 on groceries, ₹50 on cake and ₹70 on food.”</p><p>Or: “Compare my spending this month with last month.”</p></div>'}</div>${action}<div class="ai-compose"><textarea id="aiPrompt" rows="2" placeholder="Ask about your expenses…"></textarea><button class="primary" id="aiSend">Send</button></div><p class="ai-foot">AI can make mistakes. Review every expense before saving. Free usage has limits.</p></div>`;
+}
+window.addEventListener('expense-ai-render',()=>{const v=document.getElementById('v');if(v&&window.currentExpenseTab==='AI')v.innerHTML=chatMarkup()});
+const aiStyle=document.createElement('style');
+aiStyle.textContent=`
+.ai-wrap{max-width:760px;margin:0 auto;padding-bottom:18px}.ai-sub,.ai-foot{color:var(--mu);font-size:13px;line-height:1.5;margin:12px 0}.ai-mark{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#477cf5,#a855f7);color:white;font-size:27px;margin-bottom:12px}.ai-messages{display:flex;flex-direction:column;gap:12px;min-height:34vh;max-height:52vh;overflow:auto;padding:12px 2px}.ai-msg{display:flex}.ai-msg>div{max-width:88%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.5}.ai-msg.user{justify-content:flex-end}.ai-msg.user>div{background:#4f68d9;color:white;border-bottom-right-radius:5px}.ai-msg.bot>div{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}.ai-empty{text-align:center;color:var(--mu);padding:38px 18px}.ai-compose{display:flex;gap:8px;align-items:end;position:sticky;bottom:8px;background:var(--bg);padding:8px 0}.ai-compose textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--fg);font:inherit}.ai-compose button{min-height:46px}.ai-pending{border:1px solid var(--ac);border-radius:16px;padding:14px;background:var(--card);margin:8px 0}.ai-pending-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.ai-actions{display:flex;gap:8px;margin-top:12px}.ai-actions button{flex:1}.ai-foot{font-size:11px}.ai-wrap label{display:block;margin:12px 0}.ai-wrap label input{display:block;width:100%;margin-top:8px}`;
+document.head.appendChild(aiStyle);
+const oldShow=window.show;
+window.addEventListener('load',()=>{});
+const originalViews=window.views;
+if(originalViews)originalViews.AI=()=>chatMarkup();
+const observer=new MutationObserver(()=>{const tabText=document.querySelector('#v h1')?.textContent;if(tabText==='Expense AI'){wireChat()}});
+observer.observe(document.getElementById('v')||document.body,{childList:true,subtree:true});
+function wireChat(){
+ const saveKey=document.getElementById('aiSaveKey');
+ if(saveKey&&!saveKey.dataset.wired){saveKey.dataset.wired='1';saveKey.onclick=()=>{const key=document.getElementById('aiSiteKey').value.trim();if(!key)return alert('Enter the reCAPTCHA Enterprise site key.');localStorage.setItem(AI_KEY,key);location.reload()}}
+ const send=document.getElementById('aiSend');
+ if(send&&!send.dataset.wired){send.dataset.wired='1';send.onclick=sendMessage;const input=document.getElementById('aiPrompt');input?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}})}
+ const confirm=document.getElementById('aiConfirm');
+ if(confirm&&!confirm.dataset.wired){confirm.dataset.wired='1';confirm.onclick=()=>{try{const n=bridge().addExpenses(pendingAction.expenses);pendingAction=null;append('assistant',`Saved ${n} expense(s) successfully.`);renderChat()}catch(e){alert(e.message)}}}
+ const cancel=document.getElementById('aiCancel');if(cancel&&!cancel.dataset.wired){cancel.dataset.wired='1';cancel.onclick=()=>{pendingAction=null;renderChat()}}
+}
+function append(role,text){const h=history();h.push({role,text:String(text).slice(0,5000)});bridge().saveChat(h.slice(-20))}
+function renderChat(){const v=document.getElementById('v');if(v)v.innerHTML=chatMarkup();wireChat();const box=document.getElementById('aiMessages');if(box)box.scrollTop=box.scrollHeight}
+async function sendMessage(){
+ const input=document.getElementById('aiPrompt'),send=document.getElementById('aiSend'),text=input?.value.trim();if(!text||!send)return;
+ send.disabled=true;send.textContent='…';append('user',text);renderChat();
+ try{
+  const model=await initAI(),data=bridge().getData();
+  const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,expenses:data.expenses.slice(-1000)};
+  const conversation=history().slice(-10).map(x=>x.role.toUpperCase()+': '+x.text).join('\n');
+  const prompt=`You are the user's expense-tracker assistant. Use ONLY the supplied expense records and budgets for factual financial answers. Never invent totals. The current date is ${data.today}. Currency is ${data.currency}. Expense data (full available records, descriptions included): ${JSON.stringify(context)}.
+Conversation:
+${conversation}
+Return ONLY valid JSON with this exact shape: {"reply":"natural concise answer","action":{"type":"none"|"add_expenses","expenses":[{"item":"description","amount":number,"category":"one exact category from categories","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}]}}.
+Rules: For questions and analysis use action.type none. For adding expenses, extract every clearly stated expense, do not guess missing amounts, use current date when user says today or gives no date, resolve yesterday from current date, choose only an existing category (otherwise Other), and set add_expenses only when all entries have clear positive amounts. Never add without asking; the app will request confirmation. If essential information is missing, ask a question and set action none. Do not propose deleting or editing data; say that action is not supported yet. Keep answers grounded and distinguish estimates from exact records.`;
+  const result=await model.generateContent(prompt),raw=result.response.text();
+  let parsed;try{parsed=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(e){throw new Error('AI returned an unreadable response. Please try again.')};
+  const reply=String(parsed.reply||'I could not interpret that request.').slice(0,4000);
+  if(parsed.action?.type==='add_expenses'&&Array.isArray(parsed.action.expenses)&&parsed.action.expenses.length){
+   pendingAction={expenses:parsed.action.expenses.map(x=>({item:String(x.item||'Expense'),amount:Number(x.amount),category:data.categories.includes(x.category)?x.category:'Other',date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:data.today,payment:['UPI','Cash','Card'].includes(x.payment)?x.payment:''})).filter(x=>x.amount>0)};
+  }
+  append('assistant',reply);renderChat();
+ }catch(e){append('assistant',e.message==='APP_CHECK_SETUP'?'Secure AI setup is incomplete. Add a reCAPTCHA Enterprise site key first.':(e.message||'AI request failed. Check your internet and Firebase setup.'));renderChat()}
+ finally{const b=document.getElementById('aiSend');if(b){b.disabled=false;b.textContent='Send'}}
+}
+wireChat();
+</script>
+
+</body></html>

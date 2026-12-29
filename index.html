@@ -89,7 +89,7 @@ body:has(#amt){padding-bottom:12px}.set{margin-bottom:12px}
 nav .on,#splash div{text-shadow:none}#splash img{animation:pop .8s both}
 .cloud-card{padding:18px}.cloud-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.cloud-account{display:block;font-size:16px;font-weight:650;color:var(--tx);margin-top:4px}.cloud-kicker{font-size:11px;letter-spacing:1px;color:var(--mu);font-weight:700}.cloud-badge{font-size:12px;border-radius:20px;padding:6px 10px;background:#64748b22;color:var(--mu);white-space:nowrap}.cloud-badge.connected{background:#16a34a22;color:#4ade80}.cloud-status{margin:14px 0 16px;line-height:1.5}.cloud-actions{display:flex;gap:10px;flex-wrap:wrap}.cloud-actions button{flex:1;min-width:120px;margin:0}.cloud-actions .secondary{background:transparent;border:1px solid #53617d;color:var(--tx)}
 
-.ai-fab{position:fixed;right:max(20px,calc((100vw - 560px)/2 + 20px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:8;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:transparent;color:transparent;font-size:0;box-shadow:none;display:block;overflow:hidden}.ai-fab:active{transform:scale(.96)}.ai-fab img{width:100%;height:100%;object-fit:contain;border-radius:50%;display:block}.ai-fab[hidden]{display:none}
+.ai-fab{position:fixed;right:max(20px,calc((100vw - 560px)/2 + 20px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:8;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:transparent;color:transparent;font-size:0;box-shadow:none;display:block;overflow:hidden}.ai-fab:active{transform:scale(.96)}.ai-fab img{width:100%;height:100%;object-fit:contain;border-radius:50%;display:block}.ai-fab[hidden]{display:none}body:not(.startup-complete) .ai-fab{display:none!important}
 /* Four-tab navigation and dashboard refinements */
 nav{grid-template-columns:repeat(4,1fr);z-index:8}nav button{min-height:68px;font-weight:600}nav button.on{color:var(--ac)}
 .home-add{width:100%;margin:14px 0 16px;height:54px;font-size:17px;border-radius:14px}
@@ -102,6 +102,7 @@ const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast snack bi
 const Col={Food:'#f5b942',Fuel:'#60a5fa',Transport:'#38bdf8',Groceries:'#4ade80',Bills:'#fb923c',Shopping:'#a78bfa',Health:'#34d399',Entertainment:'#fb7185',Bike:'#a3b4cc',Other:'#94a3b8'};let period='Month',historyCat='All',historyRange='All',historySort='Newest';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let appStarted=false;
+document.getElementById('splash')?.addEventListener('animationend',()=>document.body.classList.add('startup-complete'),{once:true});
 function showStartupError(error){
  if(appStarted){console.error('Runtime error after startup',error);return;}
  console.error('Expense tracker startup error',error);

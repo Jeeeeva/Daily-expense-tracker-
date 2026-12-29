@@ -37,10 +37,6 @@ jobs:
           rm eslint.config.cjs
       - run: npm install
       - run: npx cap add android && npx cap sync android
-      - name: Ensure native Firebase initializes before Capacitor plugins
-        run: |
-          mkdir -p android/app/src/main/java/io/github/jeeeeva/expenses
-          cp android-patches/MainActivity.java android/app/src/main/java/io/github/jeeeeva/expenses/MainActivity.java
       - name: Configure Firebase for Android
         run: |
           cp google-services.json android/app/google-services.json

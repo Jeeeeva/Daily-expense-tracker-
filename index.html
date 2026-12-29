@@ -422,6 +422,7 @@ initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailab
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
 window.__expenseAIBridge={
+ setView:(fn)=>{views.AI=fn},
  getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:Array.isArray(D.aiChat)?D.aiChat:[]}),
  addExpenses:(items)=>{if(!Array.isArray(items)||!items.length)throw new Error('No expenses to add.');const allowed=new Set(Object.keys(C));const clean=items.map((x,i)=>{const amount=Number(x.amount),date=/^\\d{4}-\\d{2}-\\d{2}$/.test(String(x.date||''))?String(x.date):day();if(!(amount>0)||!Number.isFinite(amount))throw new Error('Invalid amount in expense '+(i+1));const category=allowed.has(x.category)?x.category:'Other';return{id:String(Date.now())+'-'+i+'-'+Math.random().toString(36).slice(2,7),date,item:String(x.item||'Expense').slice(0,100),amt:amount,cat:category,pay:['UPI','Cash','Card'].includes(x.payment)?x.payment:''}});undo=JSON.stringify(D.e);D.e.push(...clean);save();show();return clean.length},
  saveChat:(messages)=>{D.aiChat=Array.isArray(messages)?messages.slice(-20):[];save()},
@@ -465,10 +466,7 @@ const aiStyle=document.createElement('style');
 aiStyle.textContent=`
 .ai-wrap{max-width:760px;margin:0 auto;padding-bottom:18px}.ai-sub,.ai-foot{color:var(--mu);font-size:13px;line-height:1.5;margin:12px 0}.ai-mark{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#477cf5,#a855f7);color:white;font-size:27px;margin-bottom:12px}.ai-messages{display:flex;flex-direction:column;gap:12px;min-height:34vh;max-height:52vh;overflow:auto;padding:12px 2px}.ai-msg{display:flex}.ai-msg>div{max-width:88%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.5}.ai-msg.user{justify-content:flex-end}.ai-msg.user>div{background:#4f68d9;color:white;border-bottom-right-radius:5px}.ai-msg.bot>div{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}.ai-empty{text-align:center;color:var(--mu);padding:38px 18px}.ai-compose{display:flex;gap:8px;align-items:end;position:sticky;bottom:8px;background:var(--bg);padding:8px 0}.ai-compose textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--fg);font:inherit}.ai-compose button{min-height:46px}.ai-pending{border:1px solid var(--ac);border-radius:16px;padding:14px;background:var(--card);margin:8px 0}.ai-pending-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.ai-actions{display:flex;gap:8px;margin-top:12px}.ai-actions button{flex:1}.ai-foot{font-size:11px}.ai-wrap label{display:block;margin:12px 0}.ai-wrap label input{display:block;width:100%;margin-top:8px}`;
 document.head.appendChild(aiStyle);
-const oldShow=window.show;
-window.addEventListener('load',()=>{});
-const originalViews=window.views;
-if(originalViews)originalViews.AI=()=>chatMarkup();
+bridge().setView(()=>chatMarkup());
 const observer=new MutationObserver(()=>{const tabText=document.querySelector('#v h1')?.textContent;if(tabText==='Expense AI'){wireChat()}});
 observer.observe(document.getElementById('v')||document.body,{childList:true,subtree:true});
 function wireChat(){

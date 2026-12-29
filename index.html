@@ -89,7 +89,7 @@ body:has(#amt){padding-bottom:12px}.set{margin-bottom:12px}
 nav .on,#splash div{text-shadow:none}#splash img{animation:pop .8s both}
 .cloud-card{padding:18px}.cloud-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.cloud-account{display:block;font-size:16px;font-weight:650;color:var(--tx);margin-top:4px}.cloud-kicker{font-size:11px;letter-spacing:1px;color:var(--mu);font-weight:700}.cloud-badge{font-size:12px;border-radius:20px;padding:6px 10px;background:#64748b22;color:var(--mu);white-space:nowrap}.cloud-badge.connected{background:#16a34a22;color:#4ade80}.cloud-status{margin:14px 0 16px;line-height:1.5}.cloud-actions{display:flex;gap:10px;flex-wrap:wrap}.cloud-actions button{flex:1;min-width:120px;margin:0}.cloud-actions .secondary{background:transparent;border:1px solid #53617d;color:var(--tx)}
 
-.ai-fab{position:fixed;right:max(20px,calc((100vw - 560px)/2 + 20px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;width:62px;height:62px;border:0;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#a855f7);color:#fff;font-size:19px;font-weight:800;letter-spacing:.3px;box-shadow:0 8px 24px #0005;display:grid;place-items:center}.ai-fab:active{transform:scale(.96)}.ai-fab img{width:100%;height:100%;object-fit:contain;border-radius:50%;display:block}.ai-fab[hidden]{display:none}
+.ai-fab{position:fixed;right:max(20px,calc((100vw - 560px)/2 + 20px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:transparent;color:transparent;font-size:0;box-shadow:none;display:block;overflow:hidden}.ai-fab:active{transform:scale(.96)}.ai-fab img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.ai-fab[hidden]{display:none}
 /* Four-tab navigation and dashboard refinements */
 nav{grid-template-columns:repeat(4,1fr);z-index:8}nav button{min-height:68px;font-weight:600}nav button.on{color:var(--ac)}
 .home-add{width:100%;margin:14px 0 16px;height:54px;font-size:17px;border-radius:14px}
@@ -442,7 +442,8 @@ import { getApp, getApps, initializeApp } from 'https://www.gstatic.com/firebase
 import { initializeAppCheck, CustomProvider } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js';
 
-let aiModel=null,aiInitPromise=null,pendingAction=null;
+let aiModel=null,aiInitPromise=null,pendingAction=null,aiBusy=false,thinkingTimer=null,thinkingIndex=0;
+const thinkingPhrases=['Thinking…','Processing your request…','Fetching your expense records…','Checking the numbers…','Cooking up an answer…','Putting it together…'];
 const escAI=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bridge=()=>window.__expenseAIBridge;
 function history(){return bridge()?.getData()?.chat||[]}
@@ -459,20 +460,20 @@ function initAI(){
  if(aiInitPromise)return aiInitPromise;
  aiInitPromise=appCheckReady.then(()=>{
   const ai=getAI(aiFirebaseApp,{backend:new GoogleAIBackend()});
-  aiModel=getGenerativeModel(ai,{model:'gemini-4-hydrogen',generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+  aiModel=getGenerativeModel(ai,{model:'gemini-4-hydrogen',generationConfig:{responseMimeType:'application/json',temperature:0.1,maxOutputTokens:600}});
   return aiModel;
  }).catch(e=>{aiInitPromise=null;throw e});
  return aiInitPromise;
 }
 function chatMarkup(){
- const msgs=history().map((m,i)=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}"><div>${escAI(m.text)}</div></div>`).join('');
+ const msgs=history().map((m,i)=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}"><div>${escAI(m.text)}</div></div>`).join('')+(aiBusy?`<div class="ai-msg bot" id="aiThinking"><div class="ai-thinking"><span class="ai-dots"><i></i><i></i><i></i></span><span id="aiThinkingText">${thinkingPhrases[thinkingIndex]}</span></div></div>`:'');
  const action=pendingAction? `<div class="ai-pending"><b>Review before saving</b><div>${pendingAction.expenses.map(x=>`<div class="ai-pending-row"><span>${escAI(x.item)} · ${escAI(x.category)} · ${escAI(x.date)}</span><b>${escAI((bridge().getData().currency||'₹')+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><b>Total: ${escAI((bridge().getData().currency||'₹')+pendingAction.expenses.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b><div class="ai-actions"><button class="primary" id="aiConfirm">Confirm and save</button><button class="secondary" id="aiCancel">Cancel</button></div></div>`:'';
- return `<div class="ai-wrap"><div class="row"><button data-tab="Home">‹ Home</button><h1>Expense AI</h1></div><div class="ai-sub">Ask questions about your spending or describe expenses to add. Your records are sent to Gemini when you chat.</div><div id="aiMessages" class="ai-messages">${msgs||'<div class="ai-empty"><img class="ai-mark" src="assets/expense-ai-logo.webp" alt="Expense AI assistant"><b>What would you like to know?</b><p>Try: “Today I spent ₹20 on groceries, ₹50 on cake and ₹70 on food.”</p><p>Or: “Compare my spending this month with last month.”</p></div>'}</div>${action}<div class="ai-compose"><textarea id="aiPrompt" rows="2" placeholder="Ask about your expenses…"></textarea><button class="primary" id="aiSend">Send</button></div><p class="ai-foot">AI can make mistakes. Review every expense before saving. Free usage has limits.</p></div>`;
+ return `<div class="ai-wrap"><div class="row"><button data-tab="Home">‹ Home</button><h1>Expense AI</h1></div><div class="ai-sub">Ask questions about your spending or describe expenses to add. Your records are sent to Gemini when you chat.</div><div id="aiMessages" class="ai-messages">${msgs||'<div class="ai-empty"><img class="ai-mark" src="assets/expense-ai-logo.webp" alt="Expense AI assistant"><b>What would you like to know?</b><p>Try: “Today I spent ₹20 on groceries, ₹50 on cake and ₹70 on food.”</p><p>Or: “Compare my spending this month with last month.”</p></div>'}</div>${action}<div class="ai-compose"><textarea id="aiPrompt" rows="2" placeholder="Ask about your expenses…" ${aiBusy?"disabled":""}></textarea><button class="primary" id="aiSend" ${aiBusy?"disabled":""}>${aiBusy?"Thinking…":"Send"}</button></div><p class="ai-foot">AI can make mistakes. Review every expense before saving. Free usage has limits.</p></div>`;
 }
 window.addEventListener('expense-ai-render',()=>{const v=document.getElementById('v');if(v&&window.currentExpenseTab==='AI')v.innerHTML=chatMarkup()});
 const aiStyle=document.createElement('style');
 aiStyle.textContent=`
-.ai-wrap{max-width:760px;margin:0 auto;padding:0 0 18px;display:flex;flex-direction:column;min-height:calc(100dvh - 150px)}.ai-sub,.ai-foot{color:var(--mu);font-size:13px;line-height:1.5;margin:12px 0}.ai-mark{width:76px;height:76px;border-radius:22px;display:block;object-fit:contain;margin:0 auto 14px}.ai-messages{display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-height:38vh;max-height:calc(100dvh - 340px);overflow-y:auto;overscroll-behavior:contain;padding:12px 2px}.ai-msg{display:flex}.ai-msg>div{max-width:88%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.5}.ai-msg.user{justify-content:flex-end}.ai-msg.user>div{background:#4f68d9;color:white;border-bottom-right-radius:5px}.ai-msg.bot>div{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}.ai-empty{text-align:center;color:var(--mu);padding:38px 18px}.ai-compose{display:flex;width:100%;gap:8px;align-items:end;position:sticky;bottom:8px;background:var(--bg);padding:8px 0}.ai-compose textarea{display:block;flex:1 1 auto;width:0;min-width:0;max-width:100%;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--tx);font:inherit}.ai-compose button{flex:0 0 88px;width:88px;min-width:88px;min-height:46px;margin:0}.ai-pending{border:1px solid var(--ac);border-radius:16px;padding:14px;background:var(--card);margin:8px 0}.ai-pending-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.ai-actions{display:flex;gap:8px;margin-top:12px}.ai-actions button{flex:1}.ai-foot{font-size:11px}.ai-wrap label{display:block;margin:12px 0}.ai-wrap label input{display:block;width:100%;margin-top:8px}`;
+.ai-wrap{max-width:760px;width:100%;height:calc(100dvh - 190px);min-height:0;margin:0 auto;padding:0 0 8px;display:flex;flex-direction:column;overflow:hidden}.ai-sub,.ai-foot{color:var(--mu);font-size:13px;line-height:1.5;margin:8px 0;flex:0 0 auto}.ai-mark{width:104px;height:104px;border-radius:50%;display:block;object-fit:cover;margin:0 auto 14px}.ai-messages{display:flex;flex:1 1 0;flex-direction:column;gap:12px;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:12px 2px}.ai-msg{display:flex}.ai-msg>div{max-width:88%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.5}.ai-msg.user{justify-content:flex-end}.ai-msg.user>div{background:#4f68d9;color:white;border-bottom-right-radius:5px}.ai-msg.bot>div{background:var(--card);border:1px solid #8884;border-bottom-left-radius:5px}.ai-empty{text-align:center;color:var(--mu);padding:24px 18px;margin:auto}.ai-compose{display:flex;width:100%;gap:8px;align-items:end;position:relative;bottom:auto;background:var(--bg);padding:8px 0;flex:0 0 auto}.ai-compose textarea{display:block;flex:1 1 auto;width:0;min-width:0;max-width:100%;min-height:50px;max-height:110px;resize:vertical;border:1px solid #8886;border-radius:14px;padding:12px;background:var(--card);color:var(--tx);font:inherit}.ai-compose button{flex:0 0 88px;width:88px;min-width:88px;min-height:50px;margin:0}.ai-pending{border:1px solid var(--ac);border-radius:16px;padding:14px;background:var(--card);margin:8px 0;flex:0 0 auto}.ai-pending-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #8884;font-size:13px}.ai-actions{display:flex;gap:8px;margin-top:12px}.ai-actions button{flex:1}.ai-foot{font-size:11px;margin:4px 0 0}.ai-wrap label{display:block;margin:12px 0}.ai-wrap label input{display:block;width:100%;margin-top:8px}.ai-thinking{display:flex;align-items:center;gap:10px;color:var(--mu)}.ai-dots{display:inline-flex;gap:4px}.ai-dots i{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:aiPulse 1s infinite ease-in-out}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}@keyframes aiPulse{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}.ai-compose button:disabled{opacity:.55}`;
 document.head.appendChild(aiStyle);
 bridge().setView(()=>chatMarkup());
 const observer=new MutationObserver(()=>{const tabText=document.querySelector('#v h1')?.textContent;if(tabText==='Expense AI'){wireChat()}});
@@ -486,28 +487,41 @@ function wireChat(){
  const cancel=document.getElementById('aiCancel');if(cancel&&!cancel.dataset.wired){cancel.dataset.wired='1';cancel.onclick=()=>{pendingAction=null;renderChat()}}
 }
 function append(role,text){const h=history();h.push({role,text:String(text).slice(0,5000)});bridge().saveChat(h.slice(-20))}
+function startThinking(){thinkingIndex=0;clearInterval(thinkingTimer);thinkingTimer=setInterval(()=>{thinkingIndex=(thinkingIndex+1)%thinkingPhrases.length;const label=document.getElementById('aiThinkingText');if(label)label.textContent=thinkingPhrases[thinkingIndex]},2200)}
+function stopThinking(){clearInterval(thinkingTimer);thinkingTimer=null}
 function renderChat(){const v=document.getElementById('v');if(v)v.innerHTML=chatMarkup();wireChat();const box=document.getElementById('aiMessages');if(box)box.scrollTop=box.scrollHeight}
 async function sendMessage(){
- const input=document.getElementById('aiPrompt'),send=document.getElementById('aiSend'),text=input?.value.trim();if(!text||!send)return;
- send.disabled=true;send.textContent='…';append('user',text);renderChat();
+ const input=document.getElementById('aiPrompt'),text=input?.value.trim();if(!text||aiBusy)return;
+ aiBusy=true;append('user',text);renderChat();startThinking();
  try{
   const model=await initAI(),data=bridge().getData();
-  const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,expenses:data.expenses.slice(-1000)};
-  const conversation=history().slice(-10).map(x=>x.role.toUpperCase()+': '+x.text).join('\n');
-  const prompt=`You are the user's expense-tracker assistant. Use ONLY the supplied expense records and budgets for factual financial answers. Never invent totals. The current date is ${data.today}. Currency is ${data.currency}. Expense data (full available records, descriptions included): ${JSON.stringify(context)}.
+  const all=data.expenses||[];
+  const byMonth={},byCategory={},byMonthCategory={};
+  for(const e of all){const m=String(e.date||'').slice(0,7),cat=e.category||'Other',amt=Number(e.amount)||0;byMonth[m]=(byMonth[m]||0)+amt;byCategory[cat]=(byCategory[cat]||0)+amt;byMonthCategory[m]??={};byMonthCategory[m][cat]=(byMonthCategory[m][cat]||0)+amt;}
+  const terms=text.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2);
+  const matches=all.filter(e=>terms.some(t=>String(e.item||'').toLowerCase().includes(t)||String(e.category||'').toLowerCase().includes(t))).slice(-80);
+  const detailMap=new Map();[...all.slice(-120),...matches].forEach(e=>detailMap.set(String(e.id),e));
+  const details=[...detailMap.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,allTimeExpenseCount:all.length,monthlyTotals:byMonth,categoryTotals:byCategory,monthlyCategoryTotals:byMonthCategory,recentAndMatchingExpenseDetails:details};
+  const conversation=history().slice(-8).map(x=>x.role.toUpperCase()+': '+x.text).join('\n');
+  const prompt=`You are the user's expense-tracker assistant. Use ONLY the supplied records and calculated summaries for factual financial answers. Never invent totals. The current date is ${data.today}; currency is ${data.currency}. Expense context: ${JSON.stringify(context)}.
 Conversation:
 ${conversation}
-Return ONLY valid JSON with this exact shape: {"reply":"natural concise answer","action":{"type":"none"|"add_expenses","expenses":[{"item":"description","amount":number,"category":"one exact category from categories","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}]}}.
-Rules: For questions and analysis use action.type none. For adding expenses, extract every clearly stated expense, do not guess missing amounts, use current date when user says today or gives no date, resolve yesterday from current date, choose only an existing category (otherwise Other), and set add_expenses only when all entries have clear positive amounts. Never add without asking; the app will request confirmation. If essential information is missing, ask a question and set action none. Do not propose deleting or editing data; say that action is not supported yet. Keep answers grounded and distinguish estimates from exact records.`;
+Return ONLY valid JSON: {"reply":"concise natural answer","action":{"type":"none"|"add_expenses","expenses":[{"item":"description","amount":number,"category":"exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}]}}.
+For analysis, use the complete monthly/category summaries. For individual old transactions, use only supplied matching/recent details and say if unavailable. For adding expenses, extract every clearly stated item and positive amount, use today's date if no date is specified, choose an existing category or Other, and request confirmation through add_expenses. Never save directly. If details are unclear, ask a short question and set action.type to none. Never edit or delete existing records.`;
   const result=await model.generateContent(prompt),raw=result.response.text();
-  let parsed;try{parsed=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(e){throw new Error('AI returned an unreadable response. Please try again.')};
+  let parsed;try{parsed=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(e){throw new Error('The AI response could not be read. Please try again.')};
   const reply=String(parsed.reply||'I could not interpret that request.').slice(0,4000);
   if(parsed.action?.type==='add_expenses'&&Array.isArray(parsed.action.expenses)&&parsed.action.expenses.length){
    pendingAction={expenses:parsed.action.expenses.map(x=>({item:String(x.item||'Expense'),amount:Number(x.amount),category:data.categories.includes(x.category)?x.category:'Other',date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:data.today,payment:['UPI','Cash','Card'].includes(x.payment)?x.payment:''})).filter(x=>x.amount>0)};
   }
-  append('assistant',reply);renderChat();
- }catch(e){append('assistant',(e.message||'AI request failed. Check your internet and Firebase setup.'));renderChat()}
- finally{const b=document.getElementById('aiSend');if(b){b.disabled=false;b.textContent='Send'}}
+  append('assistant',reply);
+ }catch(e){
+  const msg=e?.name==='AbortError'?'The request was interrupted. Please try again.':(e?.message||'AI request failed. Check your connection and try again.');
+  append('assistant',msg);
+ }finally{
+  aiBusy=false;stopThinking();renderChat();
+ }
 }
 wireChat();
 </script>

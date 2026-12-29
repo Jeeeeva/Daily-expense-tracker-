@@ -449,7 +449,7 @@ function initAI(){
   const app=getApp();
   initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(siteKey),isTokenAutoRefreshEnabled:true});
   const ai=getAI(app,{backend:new GoogleAIBackend()});
-  aiModel=getGenerativeModel(ai,{model:'gemini-3.8-flash',generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+  aiModel=getGenerativeModel(ai,{model:'gemini-4-hydrogen',generationConfig:{responseMimeType:'application/json',temperature:0.2}});
   return aiModel;
  })().catch(e=>{aiInitPromise=null;throw e});
  return aiInitPromise;

@@ -418,6 +418,13 @@ async function initFirebaseCloud(){
 try{show(true);appStarted=true;$('addFab').hidden=tab==='AI'||tab==='Add'}catch(e){appStarted=false;showStartupError(e)}
 window.addEventListener('online',()=>{if(cloudUser&&cloudReady)scheduleCloudBackup()});
 remind();
+window.__nativeAppCheckReady=(async()=>{
+ const plugin=window.Capacitor?.Plugins?.FirebaseAppCheck;
+ if(!plugin)throw new Error('Native Play Integrity App Check plugin is unavailable.');
+ await plugin.initialize({isTokenAutoRefreshEnabled:true});
+ return plugin;
+})();
+window.__nativeAppCheckReady.catch(e=>console.error('Native App Check initialization failed',e));
 initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailable',e));
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
@@ -441,14 +448,12 @@ const bridge=()=>window.__expenseAIBridge;
 function history(){return bridge()?.getData()?.chat||[]}
 const firebaseConfig={apiKey:"AIzaSyBOaHMOFui3mLjM5WiXm5jbORGzwV5dZNo",authDomain:"daily-expense-tracker-3879b.firebaseapp.com",projectId:"daily-expense-tracker-3879b",appId:"1:899928586264:web:70cdbc6f69fc60e70bab6d"};
 const aiFirebaseApp=getApps().find(app=>app.name==='[DEFAULT]')||initializeApp(firebaseConfig);
-const nativeAppCheck=window.Capacitor?.Plugins?.FirebaseAppCheck;
-const appCheckReady=(async()=>{
- if(!nativeAppCheck)throw new Error('Native Play Integrity App Check plugin is unavailable. Install the latest APK.');
- await nativeAppCheck.initialize({isTokenAutoRefreshEnabled:true});
+const appCheckReady=Promise.resolve(window.__nativeAppCheckReady).then(async nativeAppCheck=>{
+ if(!nativeAppCheck)throw new Error('Native Play Integrity App Check did not initialize.');
  const provider=new CustomProvider({getToken:async()=>{const result=await nativeAppCheck.getToken({forceRefresh:false});return {token:result.token,expireTimeMillis:result.expireTimeMillis};}});
  await initializeAppCheck(aiFirebaseApp,{provider,isTokenAutoRefreshEnabled:true});
  return true;
-})();
+});
 function initAI(){
  if(aiModel)return Promise.resolve(aiModel);
  if(aiInitPromise)return aiInitPromise;

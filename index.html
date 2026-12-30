@@ -41,10 +41,10 @@ nav .on{color:#fff;box-shadow:inset 0 3px 0 var(--ac);text-shadow:0 0 12px #a78b
 .col{background:linear-gradient(#5eead4,#6d28d9)!important;box-shadow:0 0 14px #5eead4aa}
 .ring{width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;background:radial-gradient(closest-side,var(--bg) 80%,transparent 82%),conic-gradient(#5eead4,#7c3aed var(--p),#8884 0);box-shadow:0 0 18px #7c3aed88}
 .set{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-#splash{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:20px;background:#0d1122;color:#fff;font-size:24px;font-weight:800;animation:out .5s 2s forwards}
+#splash{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:20px;background:#0d1122;color:#fff;font-size:24px;font-weight:800;animation:out .25s .15s forwards}
 #splash img{width:150px;animation:pop .8s cubic-bezier(.3,1.6,.5,1) both,pulse 1s .8s ease-in-out infinite alternate}#splash div{animation:up .6s .4s both;text-shadow:0 0 18px #a78bfa}
 @keyframes glow{to{box-shadow:0 0 30px #a855f777}}@keyframes pulse{to{filter:drop-shadow(0 0 24px #a855f7)}}@keyframes out{to{opacity:0;visibility:hidden}}
-@media(prefers-reduced-motion:reduce){#splash{animation:out .1s 1s forwards!important}}
+@media(prefers-reduced-motion:reduce){#splash{animation:out .1s .1s forwards!important}}
 
 :root{--bg:#10162a;--ac:#8b7bff}body{background:var(--bg)}h1{text-transform:none;letter-spacing:0;font-size:24px}
 .hero{border:1.5px solid #6d7cff;background:linear-gradient(135deg,#24447a,#2c2a66 55%,#57306f);box-shadow:0 0 24px #6d5cff55;margin-bottom:10px}.hero b{color:#fff;text-shadow:none}.hero .mu{color:#c5c8e6}.track i{background:linear-gradient(90deg,#4f6ef7,#a855f7)}
@@ -159,7 +159,7 @@ let appStarted=false;
 const startupSplash=document.getElementById('splash');
 function finishStartup(event){if(event&& (event.target!==startupSplash||event.animationName!=='out'))return;document.body.classList.add('startup-complete');}
 startupSplash?.addEventListener('animationend',finishStartup);
-setTimeout(()=>finishStartup(),3200);
+setTimeout(()=>finishStartup(),1200);
 function showStartupError(error){
  if(appStarted){console.error('Runtime error after startup',error);return;}
  console.error('Expense tracker startup error',error);

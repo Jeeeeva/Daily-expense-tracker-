@@ -17,4 +17,7 @@ cat > $R/mipmap-anydpi-v26/$n.xml <<'XML'
 </adaptive-icon>
 XML
 done
+# Android startup screen: plain colour matching the landing screen, no icon
+sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#0D1122</item><item name="windowSplashScreenBackground">#0D1122</item><item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>|' $R/values/styles.xml
+grep -q windowSplashScreenAnimatedIcon $R/values/styles.xml
 echo "Custom icon applied"

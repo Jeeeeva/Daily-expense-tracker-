@@ -5,4 +5,16 @@ rm -rf $R/mipmap-anydpi-v26
 for d in $R/mipmap-*dpi; do
   for n in ic_launcher ic_launcher_round; do cp icon.png $d/$n.png; done
 done
+# Android 8+: full-bleed adaptive icon, so the launcher adds no white border
+mkdir -p $R/mipmap-anydpi-v26 $R/mipmap-xxxhdpi
+cp icon-adaptive.png $R/mipmap-xxxhdpi/ic_launcher_art.png
+for n in ic_launcher ic_launcher_round; do
+cat > $R/mipmap-anydpi-v26/$n.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_art"/>
+    <foreground android:drawable="@android:color/transparent"/>
+</adaptive-icon>
+XML
+done
 echo "Custom icon applied"

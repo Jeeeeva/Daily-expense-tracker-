@@ -236,7 +236,7 @@ else if(d.act=='money'){ask('money')}
 else if(d.act=='bike'){f={...fresh(),bike:'Petrol',cat:'Fuel',picked:true};tab='Add';show(true)}
 else if(d.kind){f.bike=d.kind;f.cat=d.kind=='Petrol'?'Fuel':'Bike';show()}
 else if(d.period){period=d.period;show(true)}
-else if(d.tab){if(d.tab=='Add')f=fresh();tab=d.tab;show(true)}
+else if(d.tab){if(d.tab==='Add')f=fresh();if(d.tab==='Settings')returnToSettings=false;else if(tab==='Settings'&&['AI','Budgets','Calendar','Recurring','Categories'].includes(d.tab))returnToSettings=true;tab=d.tab;show(true)}
 else if(d.edit){const x=D.e.find(x=>x.id==d.edit);f={...x,amt:String(x.amt),picked:true};tab='Add';show(true)}
 else if(d.cat){f.cat=d.cat;f.picked=true;show()}
 else if(d.pay){f.pay=d.pay;show()}
@@ -261,7 +261,8 @@ for(const r of rows){const o=Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').repla
 if(!(+o.amt>0)||!/^\d{4}-\d\d-\d\d$/.test(o.date)||D.e.some(x=>x.id==id))continue;D.e.push({...(o.bike&&{bike:o.bike}),id,date:o.date,item:o.item||'Expense',amt:+o.amt,cat:Object.hasOwn(C,o.category)?o.category:'Other',pay:['UPI','Cash','Card'].includes(o.payment)?o.payment:''});n++}
 save();$('file').value='';show();toast('Imported '+n,true)};
 const fit=()=>document.documentElement.style.zoom=Math.min(screen.width/390,1.15);fit();addEventListener('resize',fit);let lastBack=0;const App=window.Capacitor&&Capacitor.Plugins.App;
-function back(){const d=$('dlg');if(d.open)return d.close();if(tab!='Home'){tab='Home';lastBack=0;return show(true)}
+let returnToSettings=false;
+function back(){const d=$('dlg');if(d.open)return d.close();if(returnToSettings&&tab!=='Settings'){tab='Settings';returnToSettings=false;lastBack=0;return show(true)}if(tab!='Home'){tab='Home';returnToSettings=false;lastBack=0;return show(true)}
 if(Date.now()-lastBack<2000)return App.exitApp();lastBack=Date.now();toast('Press back again to exit')}
 if(App)App.addListener('backButton',back);
 
@@ -287,7 +288,7 @@ views.Home=function(){
  <div class="hero balance-hero"><span>Total Available Balance</span><b>${remaining===null?'Set starting balance':inr(remaining)}</b>
  <span class="mu">${opening===null?'Enter the total amount you have at the start of this month.':'Starting balance: '+inr(opening)}</span>
  <div class="balance-stats"><span>Money Added <b>${inr(added)}</b></span><span>Spent This Month <b>${inr(spent)}</b></span></div>
- <button class="balance-edit" data-open="startingBalance">${opening===null?'Set This Month\'s Starting Balance':'Update Starting Balance'}</button></div>
+</div>
  <div class="balance-actions"><button class="primary" data-tab="Add">＋ Add Expense</button><button class="secondary" data-act="money">＋ Add Money</button></div>
  <div><h3 class="row"><span>Today</span><span>${inr(sum(todayExpenses))}</span></h3>${items(todayExpenses)}${recentMoney.map(x=>`<div class="item money-item"><span class="sw money-icon">＋</span><span style="flex:1"><b>${esc(x.description||'Money Added')}</b><br><span class="mu">Money Added${x.source?' • '+esc(x.source):''}</span></span><b class="money-value">+${inr(x.amount)}</b></div>`).join('')}</div>`;
 };

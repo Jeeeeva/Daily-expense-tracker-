@@ -60,6 +60,24 @@ jobs:
               s=s.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true")
           p.write_text(s)
           PY
+      - name: Enable microphone permission for voice quick-add
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mp = Path("android/app/src/main/AndroidManifest.xml")
+          ms = mp.read_text()
+          perms = [
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+          ]
+          missing = [p for p in perms if p not in ms]
+          if missing:
+              ms = ms.replace("</manifest>", "    " + "\n    ".join(missing) + "\n</manifest>")
+              mp.write_text(ms)
+              print("Added permissions:", missing)
+          else:
+              print("Microphone permissions already present")
+          PY
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: Verify Android signing certificate
         run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA-1:'

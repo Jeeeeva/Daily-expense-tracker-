@@ -957,80 +957,91 @@ initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailab
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
 let aiSessionChat=[{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}];
-function buildSmartSuggestions(){
+let aiSuggestionCache=null;
+function shuffleArr(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildSmartSuggestions(forceShuffle=false){
+ if(!forceShuffle&&aiSuggestionCache)return aiSuggestionCache;
  const cur=D.cur||'₹',fmt=n=>cur+Math.round(Number(n)||0).toLocaleString('en-IN');
  const todayStr=day(),monthK=todayStr.slice(0,7);
  const [yy,mm,dd]=todayStr.split('-').map(Number);
  const prevD=new Date(yy,mm-2,1),prevK=prevD.getFullYear()+'-'+String(prevD.getMonth()+1).padStart(2,'0');
  const daysInMonth=new Date(yy,mm,0).getDate(),daysLeft=Math.max(1,daysInMonth-dd+1);
  const all=D.e||[],curM=all.filter(x=>String(x.date||'').startsWith(monthK)),prevM=all.filter(x=>String(x.date||'').startsWith(prevK));
- const out=[],push=(tag,tone,label,prompt)=>{if(out.length<4&&!out.some(x=>x.label===label))out.push({tag,tone,label,prompt})};
+ const pool=[],push=(tag,tone,label,prompt)=>{if(!pool.some(x=>x.label===label))pool.push({tag,tone,label,prompt})};
  const curByCat={},prevByCat={},curVarByCat={};
  for(const x of curM){const a=Number(x.amt)||0;curByCat[x.cat]=(curByCat[x.cat]||0)+a;if(!FIXED_EXPENSES.has(x.cat))curVarByCat[x.cat]=(curVarByCat[x.cat]||0)+a}
  for(const x of prevM){if(!FIXED_EXPENSES.has(x.cat))prevByCat[x.cat]=(prevByCat[x.cat]||0)+(Number(x.amt)||0)}
- // 1. Budget exceeded or >=80% used
- const bEntries=Object.entries(D.categoryBudgets||{}).map(([c,lim])=>{const l=Number(lim)||0,s=curByCat[c]||0;return l>0?{c,l,s,pct:Math.round(s/l*100)}:null}).filter(Boolean).sort((a,b)=>b.pct-a.pct);
- if(bEntries[0]&&bEntries[0].pct>=100){
+ // 1. Variable budget exceeded (>0 over) or >=80% used (exclude fixed costs like Rent, Water, EB)
+ const bEntries=Object.entries(D.categoryBudgets||{}).map(([c,lim])=>{const l=Number(lim)||0,s=curByCat[c]||0;return l>0&&!FIXED_EXPENSES.has(c)?{c,l,s,pct:Math.round(s/l*100)}:null}).filter(Boolean).sort((a,b)=>b.pct-a.pct);
+ if(bEntries[0]&&bEntries[0].s>bEntries[0].l){
   const b=bEntries[0],over=b.s-b.l;
-  push('Alert','warn',`${b.c} is ${fmt(over)} over budget — how to cut back?`,`My ${b.c} spending is ${fmt(b.s)} vs my ${fmt(b.l)} budget this month (${fmt(over)} over). Give me 3 practical ways to cut back and save.`);
- }else if(bEntries[0]&&bEntries[0].pct>=80){
-  const b=bEntries[0],left=Math.max(0,b.l-b.s);
-  push('Budget','warn',`${b.c} at ${b.pct}% of cap (${fmt(left)} left)`,`My ${b.c} spending is ${fmt(b.s)} out of my ${fmt(b.l)} budget (${b.pct}% used, ${fmt(left)} left). How can I stay under budget for the rest of the month?`);
+  push('Alert','warn',`${b.c} is ${fmt(over)} over budget — target?`,`My ${b.c} spending is ${fmt(b.s)} vs my ${fmt(b.l)} budget (${fmt(over)} over). Using only my recorded data, show what entries drove it and the exact daily/weekly cap to stay inside ${fmt(b.l)} next month.`);
+ }else if(bEntries[0]&&bEntries[0].pct>=80&&bEntries[0].s<bEntries[0].l){
+  const b=bEntries[0],left=b.l-b.s,perDay=Math.floor(left/daysLeft);
+  push('Budget','warn',`${b.c} at ${b.pct}% (${fmt(left)} left)`,`My ${b.c} spending is ${fmt(b.s)} out of ${fmt(b.l)} (${b.pct}% used, ${fmt(left)} left, ${daysLeft} days remaining). Using only my data, give me the exact daily cap (~${fmt(perDay)}/day) and top ${b.c} entries so far.`);
  }
  // 2. Variable category spike vs last month
  const spikes=Object.entries(curVarByCat).map(([c,s])=>{const p=prevByCat[c]||0,diff=s-p,pct=p>0?Math.round(diff/p*100):0;return p>0&&diff>=100&&pct>=15?{c,s,p,diff,pct}:null}).filter(Boolean).sort((a,b)=>b.diff-a.diff);
  if(spikes[0]){
   const sp=spikes[0];
-  push('Trend','trend',`${sp.c} is up ${sp.pct}% vs last month — why?`,`My ${sp.c} spending rose from ${fmt(sp.p)} last month to ${fmt(sp.s)} this month (+${sp.pct}%). Explain what drove it and how to save ${fmt(sp.diff)}.`);
+  push('Trend','trend',`${sp.c} is up ${sp.pct}% vs last month — details`,`My ${sp.c} spending rose from ${fmt(sp.p)} last month to ${fmt(sp.s)} this month (+${sp.pct}%, +${fmt(sp.diff)}). Using only my recorded entries, show which transactions caused the increase and the exact target amount to match last month.`);
  }
- // 3. Top variable category 20% saving target
- const topVar=Object.entries(curVarByCat).sort((a,b)=>b[1]-a[1])[0];
- if(topVar&&topVar[1]>=100){
-  const [c,s]=topVar,saveAmt=Math.round(s*0.2);
-  push('Save','save',`Save ${fmt(saveAmt)}/mo by trimming ${c} 20%`,`${c} is my biggest variable category at ${fmt(s)} this month. Give me concrete ways to trim it by 20% and save around ${fmt(saveAmt)} next month.`);
+ // 3. Top variable categories 20% saving target (strict numerical cap)
+ const topVars=Object.entries(curVarByCat).sort((a,b)=>b[1]-a[1]).slice(0,2);
+ for(const [c,s] of topVars){
+  if(s>=100){
+   const saveAmt=Math.round(s*0.2),target=s-saveAmt,wk=Math.round(target/4),dy=Math.round(target/30);
+   push('Save','save',`Save ${fmt(saveAmt)}/mo by capping ${c} at ${fmt(target)}`,`${c} is one of my top variable categories at ${fmt(s)} this month. Using only my recorded numbers, break down the exact 20% lower target (${fmt(target)}/month, ${fmt(wk)}/week, ${fmt(dy)}/day) and my biggest ${c} entries this month.`);
+  }
  }
  // 4. Frequent small spend leak (same item >=3 times this month)
  const freq={};
  for(const x of curM){if(FIXED_EXPENSES.has(x.cat))continue;const k=String(x.item||'').trim().toLowerCase();if(!k)continue;freq[k]??={name:String(x.item).trim(),n:0,tot:0};freq[k].n++;freq[k].tot+=Number(x.amt)||0}
  const leak=Object.values(freq).filter(x=>x.n>=3&&x.tot>=50).sort((a,b)=>b.tot-a.tot)[0];
  if(leak){
-  push('Leak','save',`${leak.name} ×${leak.n} (${fmt(leak.tot)}) — ways to trim?`,`I logged "${leak.name}" ${leak.n} times totaling ${fmt(leak.tot)} this month. Spot other frequent small spends and show how much I could save monthly.`);
+  const avg=Math.round(leak.tot/leak.n);
+  push('Leak','save',`${leak.name} ×${leak.n} (${fmt(leak.tot)}) — breakdown`,`I logged "${leak.name}" ${leak.n} times totaling ${fmt(leak.tot)} (avg ${fmt(avg)} each) this month. Using only my data, list my top repeated variable items and the exact amount saved if I cut each by 1 entry or 20%.`);
  }
  // 5. Safe daily spending runway from monthly balance
  const opening=D.balanceMonths?.[monthK]?.opening;
  if(opening!==undefined&&Number.isFinite(Number(opening))){
   const rem=monthBalance(monthK);
   if(rem!==null&&rem<0){
-   push('Alert','warn',`Over balance by ${fmt(Math.abs(rem))} — what to pause?`,`My balance is negative by ${fmt(Math.abs(rem))} this month. Which variable expenses should I pause to recover?`);
+   push('Alert','warn',`Over balance by ${fmt(Math.abs(rem))} — breakdown`,`My balance is negative by ${fmt(Math.abs(rem))} this month. Using only my recorded data, show the top variable categories that total at least ${fmt(Math.abs(rem))}.`);
   }else if(rem!==null&&rem>0){
    const perDay=Math.floor(rem/daysLeft);
-   push('Plan','info',`${fmt(perDay)}/day safe limit for ${daysLeft} day${daysLeft===1?'':'s'} left`,`I have ${fmt(rem)} remaining for the next ${daysLeft} day(s) of this month (~${fmt(perDay)}/day). Build a simple plan so I end with savings.`);
+   push('Plan','info',`${fmt(perDay)}/day safe limit for ${daysLeft} day${daysLeft===1?'':'s'} left`,`I have ${fmt(rem)} remaining for ${daysLeft} day(s) left this month. Using only my data, calculate the exact daily allowance (${fmt(perDay)}/day) and remaining amount if I spend at my current daily variable average.`);
   }
  }
  // 6. Week-over-week variable spend trend
  const wNow=sum(all.filter(x=>!FIXED_EXPENSES.has(x.cat)&&x.date>=day(6)&&x.date<=todayStr));
  const wPrev=sum(all.filter(x=>!FIXED_EXPENSES.has(x.cat)&&x.date>=day(13)&&x.date<=day(7)));
  if(wNow>0&&wPrev>0&&Math.abs(wNow-wPrev)>=50){
-  if(wNow>wPrev)push('Trend','trend',`Up ${fmt(wNow-wPrev)} vs last week — check where`,`My variable spending is ${fmt(wNow)} in the last 7 days vs ${fmt(wPrev)} the prior week. Show where the extra ${fmt(wNow-wPrev)} went and how to save.`);
-  else push('Win','save',`Down ${fmt(wPrev-wNow)} vs last week — save more?`,`My variable spending dropped from ${fmt(wPrev)} to ${fmt(wNow)} this week! Summarize what improved and suggest one more easy saving win.`);
+  if(wNow>wPrev)push('Trend','trend',`Up ${fmt(wNow-wPrev)} vs last week — check where`,`My variable spending is ${fmt(wNow)} in the last 7 days vs ${fmt(wPrev)} the prior week. Using only my records, show which categories and entries added the extra ${fmt(wNow-wPrev)}.`);
+  else push('Win','save',`Down ${fmt(wPrev-wNow)} vs last week — breakdown`,`My variable spending dropped from ${fmt(wPrev)} to ${fmt(wNow)} this week (${fmt(wPrev-wNow)} lower). Using only my records, show which categories decreased.`);
  }
- // 7. Fallbacks focused on saving money & quick AI actions
+ // 7. Fallbacks focused on recorded data & quick AI actions
  const fallbacks=[
-  {tag:'Save',tone:'save',label:'Build me a simple monthly saving plan',prompt:'Analyze my spending patterns and build a practical monthly saving plan excluding Rent, Water, and EB.'},
-  {tag:'Tip',tone:'info',label:'Which habits are costing me the most?',prompt:'Analyze my variable expenses and show which habits or categories cost me the most, with quick tips to save money.'},
+  {tag:'Save',tone:'save',label:'Show 20% target caps for my categories',prompt:'Using only my recorded variable expenses (excluding Rent, Water, and EB), show each category total and its 20% lower target cap for next month (monthly and weekly).'},
+  {tag:'Tip',tone:'info',label:'Summarize my spending for this month',prompt:'Summarize my spending this month by category using only my recorded database numbers.'},
   {tag:'Quick',tone:'info',label:'Add ₹120 for petrol, ₹40 for chai',prompt:'Add ₹120 for petrol, ₹40 for chai'},
-  {tag:'Edit',tone:'trend',label:"Change today's lunch amount to ₹250",prompt:"Change today's lunch amount to ₹250"}
+  {tag:'Edit',tone:'trend',label:"Change today's lunch amount to ₹250",prompt:"Change today's lunch amount to ₹250"},
+  {tag:'Trend',tone:'trend',label:'Compare this month vs last month',prompt:'Compare my variable spending this month vs last month by category using only my recorded database numbers.'},
+  {tag:'Tip',tone:'info',label:'Show my top 5 biggest expenses',prompt:'List my top 5 biggest variable expenses this month using only my recorded database numbers.'}
  ];
- for(const fb of fallbacks){if(out.length>=4)break;push(fb.tag,fb.tone,fb.label,fb.prompt)}
- return out;
+ for(const fb of fallbacks)push(fb.tag,fb.tone,fb.label,fb.prompt);
+ aiSuggestionCache=shuffleArr(pool).slice(0,4);
+ return aiSuggestionCache;
 }
 window.__expenseAIBridge={
  setView:(fn)=>{views.AI=fn},
  getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),moneyIn:(D.moneyIn||[]).map(x=>({id:String(x.id),date:x.date,description:x.description,amount:Number(x.amount),source:x.source||''})),balanceMonths:D.balanceMonths||{},budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:aiSessionChat}),
  getSmartSuggestions:()=>buildSmartSuggestions(),
+ refreshSmartSuggestions:()=>buildSmartSuggestions(true),
  addExpenses:(items)=>{if(!Array.isArray(items)||!items.length)throw new Error('No expenses to add.');const allowed=new Set(Object.keys(C));const clean=items.map((x,i)=>{const amount=Number(x.amount),date=/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?String(x.date):day();if(!(amount>0)||!Number.isFinite(amount))throw new Error('Invalid amount in expense '+(i+1));const category=allowed.has(x.category)?x.category:'Other';return{id:String(Date.now())+'-'+i+'-'+Math.random().toString(36).slice(2,7),date,item:String(x.item||'Expense').slice(0,100),amt:amount,cat:category,pay:['UPI','Cash','Card'].includes(x.payment)?x.payment:''}});undoType='expenses';undo=JSON.stringify(D.e);D.e.push(...clean);save();show();return clean.length},
  editExpenses:(edits)=>{if(!Array.isArray(edits)||!edits.length)throw new Error('No expenses selected to edit.');const allowed=new Set(Object.keys(C)),map=new Map();edits.forEach(e=>{if(e&&e.id!=null)map.set(String(e.id),e)});let count=0;const next=D.e.map(x=>{const p=map.get(String(x.id));if(!p)return x;const upd={...x};let changed=false;if(p.item!==undefined){const v=String(p.item||'').trim().slice(0,100);if(v&&v!==x.item){upd.item=v;changed=true}}if(p.amount!==undefined){const v=Number(p.amount);if(Number.isFinite(v)&&v>0&&Math.abs(v-Number(x.amt))>1e-9){upd.amt=v;changed=true}}if(p.category!==undefined&&allowed.has(p.category)&&p.category!==x.cat){upd.cat=p.category;changed=true}if(p.date!==undefined&&/^\d{4}-\d{2}-\d{2}$/.test(String(p.date))&&p.date!==x.date){upd.date=String(p.date);changed=true}if(p.payment!==undefined&&['UPI','Cash','Card',''].includes(p.payment)&&p.payment!==(x.pay||'')){upd.pay=p.payment;changed=true}if(changed)count++;return upd});if(!count)throw new Error('No matching changes to apply.');undoType='expenses';undo=JSON.stringify(D.e);D.e=next;save();show();toast('Updated '+count+' expense'+(count===1?'':'s'),true);return{count}},
  deleteExpenses:(ids)=>{if(!Array.isArray(ids)||!ids.length)throw new Error('No expenses selected to delete.');const target=new Set(ids.map(String));const removed=D.e.filter(x=>target.has(String(x.id)));if(!removed.length)throw new Error('Matching expenses were not found.');undoType='expenses';undo=JSON.stringify(D.e);D.e=D.e.filter(x=>!target.has(String(x.id)));save();show();toast('Deleted '+removed.length+' expense'+(removed.length===1?'':'s'),true);return{count:removed.length,total:sum(removed)}},
+ deleteMoneyIn:(ids)=>{if(!Array.isArray(ids)||!ids.length)throw new Error('No added money entries selected to delete.');const target=new Set(ids.map(String));const removed=(D.moneyIn||[]).filter(x=>target.has(String(x.id)));if(!removed.length)throw new Error('Matching added money entries were not found.');undoType='moneyIn';undo=JSON.stringify(D.moneyIn);D.moneyIn=D.moneyIn.filter(x=>!target.has(String(x.id)));save();show();toast('Deleted '+removed.length+' money entr'+(removed.length===1?'y':'ies'),true);return{count:removed.length,total:removed.reduce((n,x)=>n+(Number(x.amount)||0),0)}},
  notify:(msg)=>{toast(msg)},
  saveChat:(messages)=>{aiSessionChat=Array.isArray(messages)?messages.slice(-20):[]},
 };
@@ -1110,9 +1121,11 @@ function chatMarkup(){
   :`<div class="ai-msg bot"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble">${escAI(m.text)}</div></div>`
  ).join('')+(aiBusy?`<div class="ai-msg bot" id="aiThinking"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble ai-thinking"><span class="ai-dots"><i></i><i></i><i></i></span><span id="aiThinkingText">${thinkingPhrases[thinkingIndex]}</span></div></div>`:'');
  const cur=bridge().getData().currency||'₹';
- const isDel=pendingAction?.type==='delete',isEdit=pendingAction?.type==='edit';
+ const isDel=pendingAction?.type==='delete',isDelMoney=pendingAction?.type==='delete_money',isEdit=pendingAction?.type==='edit';
  const action=pendingAction?(isEdit
   ?`<div class="ai-pending is-edit"><div class="ai-pending-head"><b>Confirm changes</b><span class="ai-pending-badge">${pendingAction.edits.length} edit${pendingAction.edits.length===1?'':'s'}</span></div><div class="ai-pending-list">${pendingAction.edits.map(e=>`<div class="ai-edit-block"><div class="ai-edit-title"><span>${escAI(e.before.item)}</span><small>${escAI(e.before.date)}</small></div>${formatEditDiff(e,cur).map(([lbl,b,a])=>`<div class="ai-edit-diff"><span class="ai-edit-lbl">${escAI(lbl)}</span><span class="ai-edit-vals"><s class="ai-old">${escAI(b)}</s><span class="ai-arr" aria-hidden="true">→</span><b class="ai-new">${escAI(a)}</b></span></div>`).join('')}</div>`).join('')}</div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="ai-edit-confirm" type="button" id="aiConfirm">Confirm update</button></div></div>`
+  :isDelMoney
+  ?`<div class="ai-pending is-delete"><div class="ai-pending-head"><b>Confirm deletion</b><span class="ai-pending-badge">${pendingAction.items.length} money added</span></div><div class="ai-pending-list">${pendingAction.items.map(x=>`<div class="ai-pending-row"><div class="ai-pending-meta"><span class="ai-pending-name">${escAI(x.description||'Money Added')}</span><span class="ai-pending-sub">${escAI(x.source||'Income')} · ${escAI(x.date)}</span></div><b class="ai-pending-amt">−${escAI(cur+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><div class="ai-pending-total"><span>Total to delete</span><b>${escAI(cur+pendingAction.items.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b></div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="ai-del-confirm" type="button" id="aiConfirm">Confirm delete</button></div></div>`
   :`<div class="ai-pending${isDel?' is-delete':''}"><div class="ai-pending-head"><b>${isDel?'Confirm deletion':'Review before saving'}</b><span class="ai-pending-badge">${pendingAction.expenses.length} item${pendingAction.expenses.length===1?'':'s'}</span></div><div class="ai-pending-list">${pendingAction.expenses.map(x=>`<div class="ai-pending-row"><div class="ai-pending-meta"><span class="ai-pending-name">${escAI(x.item)}</span><span class="ai-pending-sub">${escAI(x.category)} · ${escAI(x.date)}</span></div><b class="ai-pending-amt">${isDel?'−':''}${escAI(cur+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><div class="ai-pending-total"><span>${isDel?'Total to delete':'Total'}</span><b>${escAI(cur+pendingAction.expenses.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b></div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="${isDel?'ai-del-confirm':'primary'}" type="button" id="aiConfirm">${isDel?'Confirm delete':'Confirm &amp; save'}</button></div></div>`):'';
  return `<div class="ai-wrap">
   <header class="ai-header">
@@ -1347,10 +1360,10 @@ function wireChat(){
  if(mic&&!mic.dataset.wired){mic.dataset.wired='1';mic.onclick=toggleVoice}
  if(send&&!send.dataset.wired){send.dataset.wired='1';send.onclick=sendMessage}
  const clear=document.getElementById('aiClear');
- if(clear&&!clear.dataset.wired){clear.dataset.wired='1';clear.onclick=()=>{if(aiBusy)return;stopVoice();pendingAction=null;bridge().saveChat([{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}]);renderChat()}}
+ if(clear&&!clear.dataset.wired){clear.dataset.wired='1';clear.onclick=()=>{if(aiBusy)return;stopVoice();pendingAction=null;bridge().refreshSmartSuggestions?.();bridge().saveChat([{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}]);renderChat()}}
  document.querySelectorAll('.ai-sug-chip').forEach(c=>{if(!c.dataset.wired){c.dataset.wired='1';c.onclick=()=>{const t=c.dataset.suggestion;const inp=document.getElementById('aiPrompt');if(inp){inp.value=t;sendMessage()}}}});
  const confirm=document.getElementById('aiConfirm');
- if(confirm&&!confirm.dataset.wired){confirm.dataset.wired='1';confirm.onclick=()=>{try{if(pendingAction?.type==='delete'){const r=bridge().deleteExpenses(pendingAction.expenses.map(x=>x.id));pendingAction=null;append('assistant',`Deleted ${r.count} expense(s) (${bridge().getData().currency||'₹'}${Number(r.total||0).toLocaleString('en-IN')}). Tap Undo in the toast if needed.`);renderChat()}else if(pendingAction?.type==='edit'){const r=bridge().editExpenses(pendingAction.edits.map(e=>({id:e.id,...e.after})));pendingAction=null;append('assistant',`Updated ${r.count} expense(s). Tap Undo in the toast if needed.`);renderChat()}else{const n=bridge().addExpenses(pendingAction.expenses);pendingAction=null;append('assistant',`Saved ${n} expense(s) successfully.`);renderChat()}}catch(e){alert(e.message)}}}
+ if(confirm&&!confirm.dataset.wired){confirm.dataset.wired='1';confirm.onclick=()=>{try{if(pendingAction?.type==='delete'){const r=bridge().deleteExpenses(pendingAction.expenses.map(x=>x.id));pendingAction=null;append('assistant',`Deleted ${r.count} expense(s) (${bridge().getData().currency||'₹'}${Number(r.total||0).toLocaleString('en-IN')}). Tap Undo in the toast if needed.`);renderChat()}else if(pendingAction?.type==='delete_money'){const r=bridge().deleteMoneyIn(pendingAction.items.map(x=>x.id));pendingAction=null;append('assistant',`Deleted ${r.count} money-added entr${r.count===1?'y':'ies'} (${bridge().getData().currency||'₹'}${Number(r.total||0).toLocaleString('en-IN')}). Tap Undo in the toast if needed.`);renderChat()}else if(pendingAction?.type==='edit'){const r=bridge().editExpenses(pendingAction.edits.map(e=>({id:e.id,...e.after})));pendingAction=null;append('assistant',`Updated ${r.count} expense(s). Tap Undo in the toast if needed.`);renderChat()}else{const n=bridge().addExpenses(pendingAction.expenses);pendingAction=null;append('assistant',`Saved ${n} expense(s) successfully.`);renderChat()}}catch(e){alert(e.message)}}}
  const cancel=document.getElementById('aiCancel');if(cancel&&!cancel.dataset.wired){cancel.dataset.wired='1';cancel.onclick=()=>{pendingAction=null;renderChat()}}
  if(window.__startAIVoice){window.__startAIVoice=false;setTimeout(()=>{if(document.body.classList.contains('ai-open')&&!aiBusy&&!aiListening)toggleVoice()},220)}
 }
@@ -1365,6 +1378,7 @@ async function sendMessage(){
  try{
   const model=await initAI(),data=bridge().getData();
   const all=data.expenses||[];
+  const moneyAll=data.moneyIn||[];
   const byMonth={},byCategory={},byMonthCategory={};
   for(const e of all){const m=String(e.date||'').slice(0,7),cat=e.category||'Other',amt=Number(e.amount)||0;byMonth[m]=(byMonth[m]||0)+amt;byCategory[cat]=(byCategory[cat]||0)+amt;byMonthCategory[m]??={};byMonthCategory[m][cat]=(byMonthCategory[m][cat]||0)+amt;}
   const terms=text.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2);
@@ -1372,13 +1386,16 @@ async function sendMessage(){
   const matches=all.filter(e=>terms.some(t=>String(e.item||'').toLowerCase().includes(t)||String(e.category||'').toLowerCase().includes(t)||String(e.payment||'').toLowerCase().includes(t)||String(e.date||'').includes(t))||nums.some(n=>Math.abs(Number(e.amount)-n)<0.01)).slice(-100);
   const detailMap=new Map();[...all.slice(-120),...matches].forEach(e=>detailMap.set(String(e.id),e));
   const details=[...detailMap.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  const key=String(data.today).slice(0,7),monthAdded=(data.moneyIn||[]).filter(x=>String(x.date||'').startsWith(key)).reduce((n,x)=>n+(Number(x.amount)||0),0),monthSpent=byMonth[key]||0,opening=data.balanceMonths?.[key]?.opening;const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,allTimeExpenseCount:all.length,monthlyTotals:byMonth,categoryTotals:byCategory,monthlyCategoryTotals:byMonthCategory,currentMonthStartingBalance:opening??null,currentMonthMoneyAdded:monthAdded,currentMonthExpenses:monthSpent,currentMonthNetSavings:monthAdded-monthSpent,currentMonthRemainingBalance:opening==null?null:Number(opening)+monthAdded-monthSpent,moneyAddedRecords:(data.moneyIn||[]).filter(x=>String(x.date||'').startsWith(key)),recentAndMatchingExpenseDetails:details};
+  const moneyMatches=moneyAll.filter(x=>terms.some(t=>String(x.description||'').toLowerCase().includes(t)||String(x.source||'').toLowerCase().includes(t)||String(x.date||'').includes(t))||nums.some(n=>Math.abs(Number(x.amount)-n)<0.01)).slice(-80);
+  const moneyMap=new Map();[...moneyAll.slice(-60),...moneyMatches].forEach(x=>moneyMap.set(String(x.id),{id:x.id,date:x.date,description:x.description||'',source:x.source||'',amount:Number(x.amount)||0}));
+  const moneyRecords=[...moneyMap.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const key=String(data.today).slice(0,7),monthAdded=moneyAll.filter(x=>String(x.date||'').startsWith(key)).reduce((n,x)=>n+(Number(x.amount)||0),0),monthSpent=byMonth[key]||0,opening=data.balanceMonths?.[key]?.opening;const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,allTimeExpenseCount:all.length,monthlyTotals:byMonth,categoryTotals:byCategory,monthlyCategoryTotals:byMonthCategory,currentMonthStartingBalance:opening??null,currentMonthMoneyAdded:monthAdded,currentMonthExpenses:monthSpent,currentMonthNetSavings:monthAdded-monthSpent,currentMonthRemainingBalance:opening==null?null:Number(opening)+monthAdded-monthSpent,moneyAddedRecords:moneyRecords,recentAndMatchingExpenseDetails:details};
   const conversation=history().slice(-8).map(x=>x.role.toUpperCase()+': '+x.text).join('\n');
-  const prompt=`You are the user's expense-tracker assistant. Use ONLY the supplied records and calculated summaries for factual financial answers. Never invent totals. Treat currentMonthStartingBalance as the manually entered total bank-and-cash balance at the start of this month; calculate currentMonthRemainingBalance as starting balance plus money received minus expenses. Treat moneyAddedRecords as occasional additions such as money from parents, not salary. Never infer bank-wise balances. IMPORTANT: When analyzing top spending categories, trends, or weekly comparisons, EXCLUDE fixed recurring expenses: Rent, Water Charge, and EB (electricity bill). These are fixed costs that don't reflect discretionary spending patterns. Focus analysis on variable expenses like Food, Transport, Shopping, Entertainment, etc. The current date is ${data.today}; currency is ${data.currency}. Expense context: ${JSON.stringify(context)}.
+  const prompt=`You are the user's in-app expense-tracker assistant. STRICT DATABASE-ONLY RULE: Answer using ONLY the supplied records, budgets, and calculated summaries in the Expense context below. NEVER give generic external lifestyle or real-world advice (do NOT suggest tire pressure, carpooling, public transport, walking, driving habits, cooking at home, switching brands, or moving apartments). For any saving-goal or "how to save X%" question, respond strictly with exact numbers from the user's data: their recorded spend for that item/category, the exact target monthly/weekly/daily cap to hit the goal, the specific matching recorded entries, and concrete in-app steps (such as setting that exact monthly cap in Settings → Category Budgets). If the data does not contain enough information, say so plainly instead of inventing tips or numbers. Never invent totals. Treat currentMonthStartingBalance as the manually entered total bank-and-cash balance at the start of this month; calculate currentMonthRemainingBalance as starting balance plus money received minus expenses. Treat moneyAddedRecords as occasional money-added entries (e.g., from parents or other sources), not salary. Never infer bank-wise balances. IMPORTANT: When analyzing top spending categories, trends, budget alerts, or weekly comparisons, EXCLUDE fixed recurring expenses: Rent, Water Charge, and EB (electricity bill). These are fixed costs that don't reflect discretionary spending patterns. Focus analysis on variable expenses like Food, Transport, Shopping, Entertainment, etc. The current date is ${data.today}; currency is ${data.currency}. Expense context: ${JSON.stringify(context)}.
 Conversation:
 ${conversation}
-Return ONLY valid JSON: {"reply":"concise natural answer","action":{"type":"none"|"add_expenses"|"edit_expenses"|"delete_expenses","expenses":[{"item":"description","amount":number,"category":"exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"edits":[{"id":"exact existing expense id","item":"optional new description","amount":number,"category":"optional exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"ids":["exact existing expense id"]}}.
-For analysis, use the complete monthly/category summaries. For individual transactions, use only supplied matching/recent details and say if unavailable. For adding expenses, extract every clearly stated item and positive amount, use today's date if no date is specified, choose an existing category or Other, and request confirmation through action.type="add_expenses". For editing/updating expenses (changing amount, item name, category, date, or payment mode), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="edit_expenses" with "edits" containing each record's exact "id" and ONLY the fields that should change (omit unchanged fields) so the user can confirm before updating. For deleting expenses (by item, date, or amount), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="delete_expenses" with their exact "ids" array so the user can confirm before deletion. Never invent IDs. If criteria match nothing, say so and set action.type="none". If multiple records match ambiguously and the user did not specify clearly, list them briefly and ask which one with action.type="none". Never save, edit, or delete directly.`;
+Return ONLY valid JSON: {"reply":"concise natural answer grounded strictly in the user's database numbers","action":{"type":"none"|"add_expenses"|"edit_expenses"|"delete_expenses"|"delete_money_in","expenses":[{"item":"description","amount":number,"category":"exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"edits":[{"id":"exact existing expense id","item":"optional new description","amount":number,"category":"optional exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"ids":["exact existing id"]}}.
+For analysis, use the complete monthly/category summaries. For individual transactions, use only supplied matching/recent details and say if unavailable. For adding expenses, extract every clearly stated item and positive amount, use today's date if no date is specified, choose an existing category or Other, and request confirmation through action.type="add_expenses". For editing/updating expenses (changing amount, item name, category, date, or payment mode), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="edit_expenses" with "edits" containing each record's exact "id" and ONLY the fields that should change (omit unchanged fields) so the user can confirm before updating. For deleting expenses (by item, date, or amount), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="delete_expenses" with their exact "ids" array so the user can confirm before deletion. For deleting Added Money / money received / income entries (by description, source, date, or amount), find the exact matching record(s) in moneyAddedRecords and return action.type="delete_money_in" with their exact "ids" array so the user can confirm before deletion. Never invent IDs. If criteria match nothing, say so and set action.type="none". If multiple records match ambiguously and the user did not specify clearly, list them briefly and ask which one with action.type="none". Never save, edit, or delete directly.`;
   const result=await model.generateContent(prompt),raw=result.response.text();
   let parsed;try{parsed=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(e){throw new Error('The AI response could not be read. Please try again.')};
   const reply=String(parsed.reply||'I could not interpret that request.').slice(0,4000);
@@ -1402,6 +1419,10 @@ For analysis, use the complete monthly/category summaries. For individual transa
    const idSet=new Set(parsed.action.ids.map(String));
    const found=all.filter(x=>idSet.has(String(x.id)));
    if(found.length)pendingAction={type:'delete',expenses:found};
+  }else if(parsed.action?.type==='delete_money_in'&&Array.isArray(parsed.action.ids)&&parsed.action.ids.length){
+   const idSet=new Set(parsed.action.ids.map(String));
+   const found=moneyAll.filter(x=>idSet.has(String(x.id)));
+   if(found.length)pendingAction={type:'delete_money',items:found};
   }
   append('assistant',reply);
  }catch(e){

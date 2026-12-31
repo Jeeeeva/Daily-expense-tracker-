@@ -358,6 +358,7 @@ body:has(#nav button[data-tab="Settings"].on) main#v{padding-bottom:calc(28px + 
 body:has(#nav button[data-tab="AI"].on) main#v{padding-bottom:0!important}
 </style></head><body><div id="splash"><img src="icon.png" alt="Daily Expense Tracker"><div>Daily Expense Tracker</div></div><main id="v"></main><div id="toast"></div><nav id="nav"></nav><button id="aiGreet" class="ai-greet" type="button" data-tab="AI" aria-label="Hi buddy — Open Expense AI" hidden><i class="ai-greet-dot" aria-hidden="true"></i><span>Hi buddy!</span></button><button id="addFab" class="ai-fab" data-tab="AI" aria-label="Open Expense AI" title="Expense AI" hidden><img src="assets/expense-ai-robot.jpg" alt=""></button><dialog id="dlg"></dialog><input id="file" type="file" accept=".csv,text/csv" hidden>
 <script src="recurring-utils.js"></script>
+<script src="ai-compute.js"></script>
 <script>
 const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast biryani dosa food juice'],Snacks:['Snacks','#fce7c3','snack snacks chips biscuit biscuits cake chocolate sweets mixture murukku'],Rent:['Rent','#eaddff','rent house rent room rent monthly rent'],Water:['Water Charge','#c9f0ff','water water charge water bill drinking water tanker'],EB:['EB','#fff0b3','eb electricity electricity bill current bill power bill'],Fuel:['Fuel','#fff0b3','petrol diesel fuel cng'],Transport:['Travel','#d6e6ff','auto cab uber ola bus metro train rapido taxi parking toll flight'],Groceries:['Grocery','#d5f3d9','grocery groceries milk vegetables fruits eggs rice blinkit zepto'],Bills:['Bills','#eaddff','bill wifi internet recharge emi gas'],Shopping:['Shop','#ffdcec','shirt shoes clothes amazon flipkart shopping'],Health:['Health','#ffd2d2','medicine doctor pharmacy hospital gym'],Entertainment:['Fun','#cdf1ff','movie netflix spotify game concert'],Bike:['Bike','#e3f7c4','bike service helmet chain lube tyre microfiber'],Other:['Other','#e8e8ef','']};
 const BUILTIN_CATEGORIES=new Set(['Food','Snacks','Rent','Water','EB','Fuel','Transport','Groceries','Bills','Shopping','Health','Entertainment','Bike','Other']);
@@ -1153,7 +1154,7 @@ function chatMarkup(){
  const welcome=isInitial?`<div class="ai-hero"><div class="ai-halo"><img class="ai-mark" src="assets/expense-ai-robot.jpg" alt="Expense AI assistant"></div><h2>Smart insights for you</h2><p>Personalized from your spending — tap a card to save money, or type below.</p><div class="ai-suggestions">${smartList.map(s=>`<button class="ai-sug-chip tone-${escAI(s.tone||'info')}" type="button" data-suggestion="${escAI(s.prompt)}"><span class="ai-sug-ic" aria-hidden="true">${aiSugIcon(s.prompt,s.tag)}</span><span class="ai-sug-body"><span class="ai-sug-tag">${escAI(s.tag||'Tip')}</span><span class="ai-sug-tx">${escAI(s.label)}</span></span></button>`).join('')}</div></div>`:'';
  const msgs=isInitial?'':chat.map(m=>m.role==='user'
   ?`<div class="ai-msg user"><div class="ai-bubble">${escAI(m.text)}</div></div>`
-  :`<div class="ai-msg bot"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble">${escAI(m.text)}</div></div>`
+  :`<div class="ai-msg bot"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble">${escAI(m.text)}${m.source?`<div class="ai-src" style="margin-top:7px;padding-top:6px;border-top:1px solid rgba(148,163,184,.2);font-size:11px;opacity:.75">${escAI(m.source)}</div>`:''}</div></div>`
  ).join('')+(aiBusy?`<div class="ai-msg bot" id="aiThinking"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble ai-thinking"><span class="ai-dots"><i></i><i></i><i></i></span><span id="aiThinkingText">${thinkingPhrases[thinkingIndex]}</span></div></div>`:'');
  const cur=bridge().getData().currency||'₹';
  const isDel=pendingAction?.type==='delete',isDelMoney=pendingAction?.type==='delete_money',isEdit=pendingAction?.type==='edit';
@@ -1402,7 +1403,7 @@ function wireChat(){
  const cancel=document.getElementById('aiCancel');if(cancel&&!cancel.dataset.wired){cancel.dataset.wired='1';cancel.onclick=()=>{pendingAction=null;renderChat()}}
  if(window.__startAIVoice){window.__startAIVoice=false;setTimeout(()=>{if(document.body.classList.contains('ai-open')&&!aiBusy&&!aiListening)toggleVoice()},220)}
 }
-function append(role,text){const h=history();h.push({role,text:String(text).slice(0,5000)});bridge().saveChat(h.slice(-20))}
+function append(role,text,source){const h=history();const entry={role,text:String(text).slice(0,5000)};if(source)entry.source=String(source).slice(0,200);h.push(entry);bridge().saveChat(h.slice(-20))}
 function startThinking(){thinkingIndex=0;clearInterval(thinkingTimer);thinkingTimer=setInterval(()=>{thinkingIndex=(thinkingIndex+1)%thinkingPhrases.length;const label=document.getElementById('aiThinkingText');if(label)label.textContent=thinkingPhrases[thinkingIndex]},2200)}
 function stopThinking(){clearInterval(thinkingTimer);thinkingTimer=null}
 function renderChat(){const v=document.getElementById('v');if(v)v.innerHTML=chatMarkup();wireChat();const box=document.getElementById('aiMessages');if(box)box.scrollTop=box.scrollHeight}
@@ -1411,9 +1412,17 @@ async function sendMessage(){
  stopVoice();
  const input=document.getElementById('aiPrompt'),text=input?.value.trim();if(!text||aiBusy)return;
  pendingAction=null;
+ const localData=bridge().getData();
+ const localHit=window.ExpenseAICompute?.tryLocalAnswer?.(text,localData);
+ if(localHit){
+  append('user',text);
+  append('assistant',localHit.text,localHit.source);
+  renderChat();
+  return;
+ }
  aiBusy=true;append('user',text);renderChat();startThinking();
  try{
-  const model=await initAI(),data=bridge().getData();
+  const model=await initAI(),data=localData;
   const isValidDate=d=>typeof bridge().isValidDate==='function'?bridge().isValidDate(d):/^\d{4}-\d{2}-\d{2}$/.test(String(d||''));
   const all=data.expenses||[];
   const moneyAll=data.moneyIn||[];

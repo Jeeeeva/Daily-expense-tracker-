@@ -459,7 +459,7 @@ views.Settings=function(){
   ${D.limit?`<div class="sq-bar"><div class="sq-bar-fill" style="width:${todayUsed}%;background:${todayUsed>100?'#fb7185':'linear-gradient(90deg,#4ade80,#22d3ee)'}"></div></div>`:''}
  </button>
  <div class="settings-quick-card">
-  <div class="sq-header"><span class="sq-icon">\u23f0</span><div class="sq-info"><span class="sq-label">Daily Reminder</span><span class="sq-value">${formatTime12(D.time)}</span><span class="sq-hint">${D.remind?'Reminders are on'+(note?' \u00b7 '+note:''):'Reminders are off'}</span></div><button class="bare toggle-btn" data-act="remind" role="switch" aria-checked="${D.remind}" aria-label="Reminder">${sw(D.remind)}</button></div>
+  <div class="sq-header"><span class="sq-icon">\u23f0</span><div class="sq-info"><span class="sq-label">Daily Reminder</span><input class="sq-time-input" data-set="time" type="time" value="${D.time||'21:30'}" aria-label="Daily reminder time"><span class="sq-hint">${D.remind?'Reminders are on'+(note?' \u00b7 '+note:''):'Reminders are off'}</span></div><button class="bare toggle-btn" data-act="remind" role="switch" aria-checked="${D.remind}" aria-label="Reminder">${sw(D.remind)}</button></div>
  </div>
 </div>
 <h3>Features</h3>

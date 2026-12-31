@@ -131,3 +131,66 @@ test('number guard flags invented numbers', () => {
   assert.equal(bad.ok, false);
   assert.deepEqual(bad.unknown, ['2,500']);
 });
+
+test('Q13-Q16: date summary, money added, weekday pattern, and recurring list', () => {
+  const s = {
+    ...SAMPLE,
+    recurring: [
+      { id: 'r1', item: 'Room Rent', amt: 8000, cat: 'Rent', day: 1 },
+      { id: 'r2', item: 'Wi-Fi', amt: 600, cat: 'Bills', day: 5 }
+    ]
+  };
+  assert.match(C.qDateSummary(s, '2026-12-15').text, /₹1,400/);
+  assert.match(C.qMoneyAddedMonth(s).text, /₹5,000/);
+  assert.equal(C.qWeekdayPattern(s).id, 'Q15');
+  assert.match(C.qRecurringList(s).text, /₹8,600\/month/);
+  assert.equal(C.tryLocalAnswer('What did I spend on 15 December?', s)?.id, 'Q13');
+  assert.equal(C.tryLocalAnswer('Show money added this month', s)?.id, 'Q14');
+  assert.equal(C.tryLocalAnswer('Which weekday do I spend the most on?', s)?.id, 'Q15');
+  assert.equal(C.tryLocalAnswer('What are my recurring expenses?', s)?.id, 'Q16');
+});
+
+test('Q17-Q25: outliers, exact amount, new categories, Other count, year total, fixed costs, variable vs last week, today', () => {
+  const s = {
+    ...SAMPLE,
+    expenses: [
+      ...SAMPLE.expenses,
+      { id: 'e14', date: '2026-12-20', item: 'Big Feast', category: 'Snacks', amount: 500, payment: '' },
+      { id: 'e15', date: '2026-12-20', item: 'Misc Item', category: 'Other', amount: 40, payment: 'UPI' }
+    ]
+  };
+  assert.match(C.qOutliers(s).text, /Big Feast/);
+  assert.equal(C.qExactAmount(s, 40).recordIds.length, 4);
+  assert.match(C.qNewCategories(s).text, /Other/);
+  assert.match(C.qOtherCount(s).text, /1 of 15/);
+  assert.match(C.qYearTotal(s).text, /₹13,855/);
+  assert.match(C.qFixedCostsMonth(s).text, /₹8,200/);
+  assert.equal(C.qVariableVsLastWeek(s).id, 'Q24');
+  assert.match(C.qTodaySummary(s).text, /₹540/);
+  assert.equal(C.tryLocalAnswer('Any unusually large expense?', s)?.id, 'Q17');
+  assert.equal(C.tryLocalAnswer('Show every expense of ₹40', s)?.id, 'Q18');
+  assert.equal(C.tryLocalAnswer('Which categories are new this month?', s)?.id, 'Q19');
+  assert.equal(C.tryLocalAnswer('How many expenses have no category?', s)?.id, 'Q21');
+  assert.equal(C.tryLocalAnswer('How much did I spend in total this year?', s)?.id, 'Q22');
+  assert.equal(C.tryLocalAnswer('Show my fixed costs this month', s)?.id, 'Q23');
+  assert.equal(C.tryLocalAnswer('How is my variable spending vs last week?', s)?.id, 'Q24');
+  assert.equal(C.tryLocalAnswer('Summarize today', s)?.id, 'Q25');
+});
+
+test('Q27-Q30: projection, budget pace, added vs spent, and data quality', () => {
+  const s = {
+    ...SAMPLE,
+    expenses: [
+      ...SAMPLE.expenses,
+      { id: 'e16', date: '2026-12-20', item: 'NoPay Item', category: 'Other', amount: 50, payment: '' }
+    ]
+  };
+  assert.equal(C.qMonthProjection(s).id, 'Q27');
+  assert.match(C.qBudgetPaceFirst(s).text, /Food/);
+  assert.match(C.qAddedVsSpent(s).text, /Added ₹5,000/);
+  assert.match(C.qDataQuality(s).text, /1 of 10 entries \(10%\) missing a payment mode/);
+  assert.equal(C.tryLocalAnswer('What is my projected spend at month end?', s)?.id, 'Q27');
+  assert.equal(C.tryLocalAnswer('Which budget will I cross first at this pace?', s)?.id, 'Q28');
+  assert.equal(C.tryLocalAnswer('What did I add to my balance this month vs spend?', s)?.id, 'Q29');
+  assert.equal(C.tryLocalAnswer('Is anything missing from my data?', s)?.id, 'Q30');
+});

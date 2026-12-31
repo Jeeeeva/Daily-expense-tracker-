@@ -1054,12 +1054,16 @@ function buildSmartSuggestions(forceShuffle=false){
   if(wNow>wPrev)push('Trend','trend',`Up ${fmt(wNow-wPrev)} vs last week`,`My variable spending is ${fmt(wNow)} in the last 7 days vs ${fmt(wPrev)} the prior week. Using only my records, show which categories and entries added the extra ${fmt(wNow-wPrev)}.`);
   else push('Win','save',`Down ${fmt(wPrev-wNow)} vs last week`,`My variable spending dropped from ${fmt(wPrev)} to ${fmt(wNow)} this week (${fmt(wPrev-wNow)} lower). Using only my records, show which categories decreased.`);
  }
- // 7. Data-only fallbacks (no invented ₹ amounts or targets)
+ // 7. Data-only fallbacks & Phase 3 insights (instant local answers, zero Gemini quota)
  const fallbacks=curM.length?[
   {tag:'Tip',tone:'info',label:'Summarize my spending for this month',prompt:'Summarize my spending this month by category using only my recorded database numbers.'},
   {tag:'Trend',tone:'trend',label:'Compare this month vs last month',prompt:'Compare my variable spending this month vs last month by category using only my recorded database numbers.'},
   {tag:'Top',tone:'info',label:'Show my top 5 biggest expenses',prompt:'List my top 5 biggest variable expenses this month using only my recorded database numbers.'},
-  {tag:'Tip',tone:'info',label:'Which payment mode do I use most?',prompt:'Using only my recorded expenses this month, break down total spend and transaction count by payment mode (UPI, Cash, Card, and unspecified).'}
+  {tag:'Tip',tone:'info',label:'Which payment mode do I use most?',prompt:'Using only my recorded expenses this month, break down total spend and transaction count by payment mode (UPI, Cash, Card, and unspecified).'},
+  {tag:'Plan',tone:'info',label:'Projected spend at month end',prompt:'What is my projected spend at month end?'},
+  {tag:'Trend',tone:'trend',label:'Which weekday do I spend the most on?',prompt:'Which weekday do I spend the most on?'},
+  {tag:'Alert',tone:'warn',label:'Any unusually large expenses?',prompt:'Any unusually large expense?'},
+  {tag:'Tip',tone:'info',label:'Is anything missing from my data?',prompt:'Is anything missing from my data?'}
  ]:[
   {tag:'Start',tone:'info',label:'How do I log my first expense?',prompt:'Explain briefly how to add an expense, set a monthly starting balance, or set category budgets in this app.'},
   {tag:'Tip',tone:'info',label:'Summarize my spending for this month',prompt:'Summarize my spending this month by category using only my recorded database numbers.'}
@@ -1070,7 +1074,7 @@ function buildSmartSuggestions(forceShuffle=false){
 }
 window.__expenseAIBridge={
  setView:(fn)=>{views.AI=fn},
- getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),moneyIn:(D.moneyIn||[]).map(x=>({id:String(x.id),date:x.date,description:x.description,amount:Number(x.amount),source:x.source||''})),balanceMonths:D.balanceMonths||{},budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:aiSessionChat}),
+ getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),moneyIn:(D.moneyIn||[]).map(x=>({id:String(x.id),date:x.date,description:x.description,amount:Number(x.amount),source:x.source||''})),recurring:(D.recurring||[]).map(r=>({id:String(r.id),item:r.item,amt:Number(r.amt),cat:r.cat,day:Number(r.day)})),balanceMonths:D.balanceMonths||{},budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:aiSessionChat}),
  getSmartSuggestions:()=>buildSmartSuggestions(),
  refreshSmartSuggestions:()=>buildSmartSuggestions(true),
  isValidDate:(v)=>validDate(v),

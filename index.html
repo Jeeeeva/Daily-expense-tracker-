@@ -56,7 +56,7 @@ nav .on{color:#fff;box-shadow:inset 0 3px 0 var(--ac);text-shadow:0 0 12px #a78b
 .primary,[data-act=save]{text-transform:none;background:linear-gradient(90deg,#3b82f6,#a855f7);border:0}
 .chart{display:flex;gap:6px;height:clamp(120px,30vw,190px);margin-top:12px;font-size:12px;color:var(--mu)}.y{display:flex;flex-direction:column;justify-content:space-between;padding-bottom:18px}.c{flex:1;display:flex;flex-direction:column;text-align:center}.c>div{flex:1;display:flex;align-items:flex-end}.col{width:100%;border-radius:7px 7px 0 0;background:#64748b88!important;box-shadow:none}.col.now{background:linear-gradient(#5b8cf7,#8b3fe0)!important;box-shadow:0 0 16px #7c5cff}
 .two{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}.tall{grid-row:span 2}.two>*{min-width:0}.donut{width:clamp(80px,25vw,104px);height:clamp(80px,25vw,104px);border-radius:50%;display:grid;place-items:center;margin:14px auto;font-weight:800}
-.set{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:10px}.set .g{flex:1}.set .g b{display:block;font-size:24px}.ic{width:48px;height:48px;border-radius:14px;background:#8b7bff33;display:grid;place-items:center;font-size:22px;flex:none}.set input{border:0;background:transparent;font-size:22px;font-weight:800;padding:0;min-height:36px}.set input.time12{width:132px;min-height:40px;border:1px solid #38425a;border-radius:9px;padding:0 10px;background:var(--card);font-size:16px;font-weight:600}
+.set{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:10px}.set .g{flex:1}.set .g b{display:block;font-size:24px}.ic{width:48px;height:48px;border-radius:14px;background:#8b7bff33;display:grid;place-items:center;font-size:22px;flex:none}.set input{border:0;background:transparent;font-size:22px;font-weight:800;padding:0;min-height:36px}
 .sl{display:block;width:52px;height:30px;border-radius:20px;background:#8888;position:relative;transition:.2s}.sl:after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}.sl.y{background:#5b6cf7}.sl.y:after{left:25px}
 .menu{padding:4px 12px}.menu button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-bottom:1px solid #8884;border-radius:0;background:transparent}.menu button:last-child{border:0}
 nav .on{color:var(--ac);text-shadow:none}:root.light{--bg:#f4f3fa}
@@ -301,8 +301,8 @@ function validateSavedData(value){
   if(valid.length!==value.moneyIn.length)savedDataWarning='Some invalid money records were skipped. Export the recovery copy in Settings.';
   clean.moneyIn=valid.map(x=>({...x,amount:Number(x.amount)}));
  }
- if('customCats' in value)clean.customCats=value.customCats.filter(x=>isPlainObject(x)&&typeof x.name==='string'&&x.name.trim());
- if('recurring' in value)clean.recurring=value.recurring.filter(x=>isPlainObject(x)&&x.id!==undefined&&typeof x.item==='string'&&Number(x.amt)>0&&Number.isFinite(Number(x.amt))&&typeof x.cat==='string'&&Number.isInteger(Number(x.day))&&Number(x.day)>=1&&Number(x.day)<=28);
+ if('customCats' in value){clean.customCats=value.customCats.filter(x=>isPlainObject(x)&&typeof x.name==='string'&&x.name.trim());if(clean.customCats.length!==value.customCats.length)savedDataWarning='Some saved records were invalid. Export the recovery copy in Settings.'}
+ if('recurring' in value){clean.recurring=value.recurring.filter(x=>isPlainObject(x)&&x.id!==undefined&&typeof x.item==='string'&&Number(x.amt)>0&&Number.isFinite(Number(x.amt))&&typeof x.cat==='string'&&Number.isInteger(Number(x.day))&&Number(x.day)>=1&&Number(x.day)<=28);if(clean.recurring.length!==value.recurring.length)savedDataWarning='Some saved records were invalid. Export the recovery copy in Settings.'}
  if('balanceMonths' in value){
   clean.balanceMonths={};
   for(const [key,record] of Object.entries(value.balanceMonths))if(/^\d{4}-\d{2}$/.test(key)&&isPlainObject(record)&&Number.isFinite(Number(record.opening))&&Number(record.opening)>=0)clean.balanceMonths[key]={...record,opening:Number(record.opening)};
@@ -318,7 +318,7 @@ function validateSavedData(value){
 }
 try{
  const raw=localStorage.getItem('exp');
- if(raw){try{Object.assign(D,validateSavedData(JSON.parse(raw)))}catch(error){localStorage.setItem('exp.recovery',raw);savedDataWarning='Saved data could not be loaded safely. A recovery copy is available in Settings.';note=savedDataWarning}}
+ if(raw){try{Object.assign(D,validateSavedData(JSON.parse(raw)));if(savedDataWarning)try{localStorage.setItem('exp.recovery',raw)}catch(storageError){}}catch(error){try{localStorage.setItem('exp.recovery',raw)}catch(storageError){}savedDataWarning='Saved data could not be loaded safely. A recovery copy is available in Settings.';note=savedDataWarning}}
 }catch(error){savedDataWarning='Local storage is unavailable. Your saved data was not changed.';note=savedDataWarning}
 const save=()=>{try{localStorage.setItem('exp',JSON.stringify(D));scheduleCloudBackup()}catch(e){toast('Could not save. Export a CSV.')}};
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};

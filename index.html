@@ -282,8 +282,44 @@ function showStartupError(error){
 }
 window.addEventListener('error',e=>showStartupError(e.error||e.message));
 window.addEventListener('unhandledrejection',e=>showStartupError(e.reason));
-let D={e:[],learn:{},budget:0,limit:0,light:false,remind:true,time:'21:30'},tab='Home',f,undo,undoType='',note='',search='';
-try{Object.assign(D,JSON.parse(localStorage.getItem('exp')||'{}'))}catch(e){note='Could not read saved data.'}
+let D={e:[],learn:{},budget:0,limit:0,light:false,remind:true,time:'21:30'},tab='Home',f,undo,undoType='',note='',search='',savedDataWarning='';
+const isPlainObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))&&!Number.isNaN(Date.parse(String(v)+'T00:00:00'));
+function validateSavedData(value){
+ if(!isPlainObject(value))throw new Error('Saved data is not an object.');
+ const clean={...value};
+ if('e' in value){
+  if(!Array.isArray(value.e))throw new Error('Expense list is not valid.');
+  const valid=value.e.filter(x=>isPlainObject(x)&&x.id!==undefined&&x.id!==null&&validDate(x.date)&&Number.isFinite(Number(x.amt))&&Number(x.amt)>0&&typeof x.item==='string'&&typeof x.cat==='string');
+  if(valid.length!==value.e.length)savedDataWarning='Some invalid expense records were skipped. Export the recovery copy in Settings.';
+  clean.e=valid.map(x=>({...x,amt:Number(x.amt)}));
+ }
+ for(const key of ['learn','balanceMonths','categoryBudgets'])if(key in value&&!isPlainObject(value[key]))throw new Error(key+' data is not valid.');
+ for(const key of ['customCats','recurring','moneyIn'])if(key in value&&!Array.isArray(value[key]))throw new Error(key+' data is not valid.');
+ if('moneyIn' in value){
+  const valid=value.moneyIn.filter(x=>isPlainObject(x)&&x.id!==undefined&&x.id!==null&&validDate(x.date)&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0);
+  if(valid.length!==value.moneyIn.length)savedDataWarning='Some invalid money records were skipped. Export the recovery copy in Settings.';
+  clean.moneyIn=valid.map(x=>({...x,amount:Number(x.amount)}));
+ }
+ if('customCats' in value)clean.customCats=value.customCats.filter(x=>isPlainObject(x)&&typeof x.name==='string'&&x.name.trim());
+ if('recurring' in value)clean.recurring=value.recurring.filter(x=>isPlainObject(x)&&x.id!==undefined&&typeof x.item==='string'&&Number(x.amt)>0&&Number.isFinite(Number(x.amt))&&typeof x.cat==='string'&&Number.isInteger(Number(x.day))&&Number(x.day)>=1&&Number(x.day)<=28);
+ if('balanceMonths' in value){
+  clean.balanceMonths={};
+  for(const [key,record] of Object.entries(value.balanceMonths))if(/^\d{4}-\d{2}$/.test(key)&&isPlainObject(record)&&Number.isFinite(Number(record.opening))&&Number(record.opening)>=0)clean.balanceMonths[key]={...record,opening:Number(record.opening)};
+ }
+ if('categoryBudgets' in value){
+  clean.categoryBudgets={};
+  for(const [key,amount] of Object.entries(value.categoryBudgets))if(Number.isFinite(Number(amount))&&Number(amount)>=0)clean.categoryBudgets[key]=Number(amount);
+ }
+ for(const key of ['budget','limit'])if(key in value&&(!Number.isFinite(Number(value[key]))||Number(value[key])<0))throw new Error(key+' value is not valid.');
+ if('time' in value&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value.time)))throw new Error('Reminder time is not valid.');
+ for(const key of ['light','remind'])if(key in value&&typeof value[key]!=='boolean')throw new Error(key+' setting is not valid.');
+ return clean;
+}
+try{
+ const raw=localStorage.getItem('exp');
+ if(raw){try{Object.assign(D,validateSavedData(JSON.parse(raw)))}catch(error){localStorage.setItem('exp.recovery',raw);savedDataWarning='Saved data could not be loaded safely. A recovery copy is available in Settings.';note=savedDataWarning}}
+}catch(error){savedDataWarning='Local storage is unavailable. Your saved data was not changed.';note=savedDataWarning}
 const save=()=>{try{localStorage.setItem('exp',JSON.stringify(D));scheduleCloudBackup()}catch(e){toast('Could not save. Export a CSV.')}};
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const monthKey=date=>String(date||'').slice(0,7);
@@ -310,10 +346,10 @@ Reports(){const w=[6,5,4,3,2,1,0].map(n=>[day(n),sum(D.e.filter(x=>x.date==day(n
 const added=D.moneyIn.filter(x=>period=='Week'?x.date>=day(6)&&x.date<=day():String(x.date||'').startsWith(day().slice(0,7))).reduce((n,x)=>n+(Number(x.amount)||0),0),net=added-total,balance=monthBalance(currentMonthKey()),weekTotal=w.reduce((s,x)=>s+x[1],0),hasData=by.length>0,daysInPeriod=period=='Week'?7:30,dailyAvg=total>0?Math.round(total/daysInPeriod):0;
 const monthKey=day().slice(0,7),monthStart=new Date(monthKey+'-01'),daysInMonth=new Date(monthKey+'-01').getMonth()===1?(monthStart.getFullYear()%4===0?29:28):[31,28,31,30,31,30,31,31,30,31,30,31][monthStart.getMonth()],weekLen=Math.ceil(daysInMonth/4),weeklySpend=[0,1,2,3].map(i=>{const weekStart=1+i*weekLen,weekEnd=Math.min(weekStart+weekLen-1,daysInMonth),weekExpenses=D.e.filter(x=>{const d=x.date;if(!d.startsWith(monthKey))return false;const dayNum=parseInt(d.slice(8));return dayNum>=weekStart&&dayNum<=weekEnd&&!FIXED_EXPENSES.has(x.cat)});return{week:i+1,total:sum(weekExpenses),days:`${weekStart}-${weekEnd}`}}),weeklyMax=Math.max(1,...weeklySpend.map(x=>x.total));
 let at=0;const ring=by.map(([c,v],i)=>`${hue[i]} ${at}% ${at+=v/total*100}%`).join()||'#8884 0 100%',top=by[0]?Math.round(by[0][1]/total*100):0,topCat=by[0]?by[0][0]:'—',fmtAxis=n=>{if(n>=100000)return(n/100000).toFixed(n%100000?1:0)+'L';if(n>=1000)return(n/1000).toFixed(n%1000?1:0)+'K';return n?String(n):'0'},yLabels=[4,3,2,1,0].map(i=>fmtAxis(Math.round(mx*i/4))),topCats=by.slice(0,5),moreCats=by.length-5;
-return `<h1>Insights</h1>${hasData?`<div class="hero insights-hero"><span class="mu">${period=='Week'?'This Week':'This Month'}</span><b>${inr(total)}</b><div class="insights-hero-grid"><div><span class="mu">Categories</span><b>${by.length}</b></div><div><span class="mu">Daily avg</span><b>${inr(dailyAvg)}</b></div><div><span class="mu">Top</span><b>${topCat}</b></div></div></div>`:''}<div class="seg">${[['Month','This Month'],['Week','Last 7 days']].map(([k,l])=>`<button data-period="${k}" class="${k==period?'on':''}">${l}</button>`).join('')}</div><div class="card chart-card"><b>Last 7 Days \u00b7 ${inr(weekTotal)}</b><div class="chart"><div class="y">${yLabels.map(v=>`<span>${v}</span>`).join('')}</div>${w.map(([d,v])=>`<div class="c"><div><div class="col${d==day()?' now':''}" style="height:${v?Math.max(v/mx*100,2):0}%"></div></div><span class="mu">${d.slice(8)}</span></div>`).join('')}</div></div>${hasData?`<h3>${period=='Week'?'Last 7 Days':'This Month'} \u00b7 by Category</h3>${topCats.map(([c,v])=>`<div class="card"><div class="row"><b>${c}</b><b>${inr(v)}</b></div>${bar(v/by[0][1]*100,'linear-gradient(90deg,#4f6ef7,#a855f7)')}</div>`).join('')}${moreCats>0?`<p class="mu" style="text-align:center;margin:6px 0">+${moreCats} more</p>`:''}<div class="insights-stats"><div class="card donut-card"><span class="mu">Top Category</span><div class="donut" style="background:radial-gradient(closest-side,var(--bg) 72%,transparent 74%),conic-gradient(${ring})">${top}%</div><span class="mu">${topCat} \u00b7 ${top}% share</span></div><div class="card stat-card"><span class="mu">Net ${net>=0?'Savings':'Spending'}</span><b style="color:${net>=0?'#4ade80':'#fb7185'}">${inr(Math.abs(net))}</b><span class="mu">${net>=0?'Money left over':'Spent beyond income'}</span></div><div class="card stat-card"><span class="mu">Current Balance</span><b>${balance===null?'Not set':inr(balance)}</b><span class="mu">${balance===null?'Set in Settings':'Tracked balance'}</span></div></div><h3 style="margin:20px 0 8px">Monthly Week-by-Week</h3><p class="mu" style="margin:-4px 0 10px">Excludes Rent, Water Charge &amp; EB</p><div class="weekly-spend">${weeklySpend.map(function(x){return '<div class="weekly-bar"><div class="weekly-label"><b>Week '+x.week+'</b><span class="mu">Days '+x.days+'</span></div><div class="weekly-track"><div class="weekly-fill" style="width:'+(x.total/weeklyMax*100)+'%"></div></div><b class="<b class="weekly-amount">' + inr(x.total) + '</b></div>';}).join('')}</div>`:`<div class="card" style="text-align:center;padding:32px"><p class="mu" style="font-size:14px">No expenses yet.<br>Start tracking to see your insights.</p></div>`}`},
+return `<h1>Insights</h1>${hasData?`<div class="hero insights-hero"><span class="mu">${period=='Week'?'This Week':'This Month'}</span><b>${inr(total)}</b><div class="insights-hero-grid"><div><span class="mu">Categories</span><b>${by.length}</b></div><div><span class="mu">Daily avg</span><b>${inr(dailyAvg)}</b></div><div><span class="mu">Top</span><b>${topCat}</b></div></div></div>`:''}<div class="seg">${[['Month','This Month'],['Week','Last 7 days']].map(([k,l])=>`<button data-period="${k}" class="${k==period?'on':''}">${l}</button>`).join('')}</div><div class="card chart-card"><b>Last 7 Days \u00b7 ${inr(weekTotal)}</b><div class="chart"><div class="y">${yLabels.map(v=>`<span>${v}</span>`).join('')}</div>${w.map(([d,v])=>`<div class="c"><div><div class="col${d==day()?' now':''}" style="height:${v?Math.max(v/mx*100,2):0}%"></div></div><span class="mu">${d.slice(8)}</span></div>`).join('')}</div></div>${hasData?`<h3>${period=='Week'?'Last 7 Days':'This Month'} \u00b7 by Category</h3>${topCats.map(([c,v])=>`<div class="card"><div class="row"><b>${c}</b><b>${inr(v)}</b></div>${bar(v/by[0][1]*100,'linear-gradient(90deg,#4f6ef7,#a855f7)')}</div>`).join('')}${moreCats>0?`<p class="mu" style="text-align:center;margin:6px 0">+${moreCats} more</p>`:''}<div class="insights-stats"><div class="card donut-card"><span class="mu">Top Category</span><div class="donut" style="background:radial-gradient(closest-side,var(--bg) 72%,transparent 74%),conic-gradient(${ring})">${top}%</div><span class="mu">${topCat} \u00b7 ${top}% share</span></div><div class="card stat-card"><span class="mu">Net ${net>=0?'Savings':'Spending'}</span><b style="color:${net>=0?'#4ade80':'#fb7185'}">${inr(Math.abs(net))}</b><span class="mu">${net>=0?'Money left over':'Spent beyond income'}</span></div><div class="card stat-card"><span class="mu">Current Balance</span><b>${balance===null?'Not set':inr(balance)}</b><span class="mu">${balance===null?'Set in Settings':'Tracked balance'}</span></div></div><h3 style="margin:20px 0 8px">Monthly Week-by-Week</h3><p class="mu" style="margin:-4px 0 10px">Excludes Rent, Water Charge &amp; EB</p><div class="weekly-spend">${weeklySpend.map(function(x){return '<div class="weekly-bar"><div class="weekly-label"><b>Week '+x.week+'</b><span class="mu">Days '+x.days+'</span></div><div class="weekly-track"><div class="weekly-fill" style="width:'+(x.total/weeklyMax*100)+'%"></div></div><b class="weekly-amount">' + inr(x.total) + '</b></div>';}).join('')}</div>`:`<div class="card" style="text-align:center;padding:32px"><p class="mu" style="font-size:14px">No expenses yet.<br>Start tracking to see your insights.</p></div>`}`},
 Bike(){const a=sorted().filter(x=>x.bike||x.cat=='Bike'),m=a.filter(x=>x.date.startsWith(day().slice(0,7)));
 return `${head('Bike Expense')}<div class="hero">Bike spend this month<b>${inr(sum(m))}</b><span class="mu">All time: ${inr(sum(a))}</span></div><button class="primary" data-act="bike">+ Add Bike Expense</button><h3>This Month</h3><div class="two">${['Petrol','Service','Spares','Other'].map(k=>`<div class="card">${k}<br><b>${inr(sum(m.filter(x=>(x.bike||'Other')==k)))}</b></div>`).join('')}</div><h3>Bike History</h3>${items(a)}`},
-Settings(){const t=sum(D.e.filter(x=>x.date==day()));return `${head('Budget &amp; Settings')}<div class="hero set"><span class="ic">${D.cur||'₹'}</span><span class="g">Monthly Budget<b>${D.budget?inr(D.budget):'Not set'}</b><span class="mu">Set monthly limit</span></span><button data-open="budget" aria-label="Edit monthly budget">${ic('pen')}</button></div><button class="set card" data-open="limit"><span class="ic">${ic('cal')}</span><span class="g">Daily Limit<b>${D.limit?inr(D.limit):'Not set'}</b><span class="mu">Daily cap</span></span><span style="width:110px">${bar(D.limit?t/D.limit*100:0,t>D.limit?'#ff7b86':'#8b5cf6')}</span></button><div class="set card"><span class="ic">${ic('clock')}</span><span class="g">Daily Expense Reminder<input class="time12" data-set="time12" type="text" inputmode="text" autocomplete="off" placeholder="09:30 PM" value="${formatTime12(D.time)}" aria-label="Reminder time in 12-hour format"><span class="mu">${note}</span></span><button class="bare" data-act="remind" role="switch" aria-checked="${D.remind}" aria-label="Reminder">${sw(D.remind)}</button></div><h3>Menu Options</h3><div class="menu card"><button data-act="dark" role="switch" aria-checked="${!D.light}"><span>${ic('moon')}Dark Mode</span>${sw(!D.light)}</button><button data-act="export"><span>${ic('down')}Export CSV</span>${ic('go')}</button><button data-act="import"><span>${ic('up')}Import CSV</span>${ic('go')}</button></div><div class="menu card"><button data-open="prefs"><span>${svg(I.gear)}App Preferences</span>${ic('go')}</button><button data-open="about"><span>${ic('info')}About</span>${ic('go')}</button></div>`}};
+Settings(){const t=sum(D.e.filter(x=>x.date==day()));return `${head('Budget &amp; Settings')}<div class="hero set"><span class="ic">${D.cur||'₹'}</span><span class="g">Monthly Budget<b>${D.budget?inr(D.budget):'Not set'}</b><span class="mu">Set monthly limit</span></span><button data-open="budget" aria-label="Edit monthly budget">${ic('pen')}</button></div><button class="set card" data-open="limit"><span class="ic">${ic('cal')}</span><span class="g">Daily Limit<b>${D.limit?inr(D.limit):'Not set'}</b><span class="mu">Daily cap</span></span><span style="width:110px">${bar(D.limit?t/D.limit*100:0,t>D.limit?'#ff7b86':'#8b5cf6')}</span></button><div class="set card"><span class="ic">${ic('clock')}</span><span class="g">Daily Expense Reminder<span class="mu">Choose the time below to update your daily reminder.</span><span class="mu">${note}</span></span><button class="bare" data-act="remind" role="switch" aria-checked="${D.remind}" aria-label="Reminder">${sw(D.remind)}</button></div><h3>Menu Options</h3><div class="menu card"><button data-act="dark" role="switch" aria-checked="${!D.light}"><span>${ic('moon')}Dark Mode</span>${sw(!D.light)}</button><button data-act="export"><span>${ic('down')}Export CSV</span>${ic('go')}</button><button data-act="import"><span>${ic('up')}Import CSV</span>${ic('go')}</button></div><div class="menu card"><button data-open="prefs"><span>${svg(I.gear)}App Preferences</span>${ic('go')}</button><button data-open="about"><span>${ic('info')}About</span>${ic('go')}</button></div>`}};
 function ask(k){const d=$('dlg'),num=(key,l,value='')=>`<label>${l}<input name="${key}" type="text" inputmode="decimal" min="0" step="0.01" value="${value}"></label>`,key=currentMonthKey();
 d.innerHTML=`<form method="dialog">${k=='startingBalance'?num('opening','Total balance at the start of '+key,D.balanceMonths[key]?.opening??''):k=='money'?`<label>Amount<input name="amount" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0"></label><label>Description (optional)<input name="description" maxlength="80" placeholder="Money from parents"></label><label>Source (optional)<input name="source" maxlength="40" placeholder="Parents"></label><label>Date<input name="date" type="date" value="${day()}"></label>`:k=='limit'?num('limit','Daily limit',D.limit||''):k=='prefs'?`<label>Your name<input name="name" maxlength="30" value="${esc(D.name||'')}"></label><label>Currency symbol (amounts are not converted)<select name="cur">${['₹','$','€','£'].map(c=>`<option${c==(D.cur||'₹')?' selected':''}>${c}</option>`).join('')}</select></label>`:`<b>Daily Expense Tracker</b><p>Version 2.0<br>${D.e.length} expenses saved on this phone.</p>`}<div class="row">${k=='about'?'':'<button value="ok" class="on">Save</button>'}<button value="x">Close</button></div></form>`;
 d.returnValue='';d.onclose=()=>{
@@ -375,7 +411,7 @@ else if(d.delMoney!==undefined){undoType='moneyIn';undo=JSON.stringify(D.moneyIn
 document.oninput=e=>{const t=e.target;if(t.id==='search'){search=t.value;$('hist').innerHTML=history()}else if(t.id=='item'){f.item=t.value;const k=t.value.trim().toLowerCase(),w=k.split(/\W+/);
 if(!f.picked){f.cat=D.learn[k]||Object.keys(C).find(c=>C[c][2].split(' ').some(s=>w.includes(s)))||'Other';document.querySelectorAll('[data-cat]').forEach(b=>b.classList.toggle('on',b.dataset.cat==f.cat))}}
 else if(t.id=='date')f.date=t.value;};
-document.onchange=async e=>{const t=e.target;if(t.id==='historyCat'){historyCat=t.value;$('hist').innerHTML=history();return}if(t.id==='historyRange'){historyRange=t.value;$('hist').innerHTML=history();return}if(t.id==='historySort'){historySort=t.value;$('hist').innerHTML=history();return}if(t.dataset.budgetCat){D.categoryBudgets[t.dataset.budgetCat]=Math.max(0,Number(t.value)||0);save();show();toast('Category budget saved');return}const k=t.dataset.set;if(!k)return;if(k=='time12'){const value=parseTime12(e.target.value);if(!value){toast('Enter time like 09:30 PM');e.target.value=formatTime12(D.time);return}D.time=value;save();await remind();e.target.value=formatTime12(D.time)}else if(k=='time'){if(!e.target.value)return;D.time=e.target.value;save();await remind()}else{D[k]=Math.max(0,+e.target.value||0);save()}};
+document.onchange=async e=>{const t=e.target;if(t.id==='historyCat'){historyCat=t.value;$('hist').innerHTML=history();return}if(t.id==='historyRange'){historyRange=t.value;$('hist').innerHTML=history();return}if(t.id==='historySort'){historySort=t.value;$('hist').innerHTML=history();return}if(t.dataset.budgetCat){D.categoryBudgets[t.dataset.budgetCat]=Math.max(0,Number(t.value)||0);save();show();toast('Category budget saved');return}const k=t.dataset.set;if(!k)return;if(k==='time'){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)){toast('Choose a valid reminder time.');t.value=D.time||'21:30';return}D.time=t.value;save();await remind()}else{D[k]=Math.max(0,+t.value||0);save()}};
 $('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;const t=(await file.text()).replace(/^\ufeff/,'').replace(/\r/g,''),rows=[[]];let v='',qt=false;
 for(let i=0;i<t.length;i++){const c=t[i];if(qt){if(c!='"')v+=c;else if(t[i+1]=='"'){v+='"';i++}else qt=false}else if(c=='"')qt=true;else if(c==','||c=='\n'){rows.at(-1).push(v);v='';if(c=='\n')rows.push([])}else v+=c}
 rows.at(-1).push(v);const h=rows.shift();let n=0;undoType='expenses';undo=JSON.stringify(D.e);
@@ -424,7 +460,7 @@ views.Home=function(){
    <div class="balance-pill balance-pill-up"><span class="balance-pill-icon">\u2191</span><div><span class="balance-pill-label">Added</span><b>${inr(added)}</b></div></div>
    <div class="balance-pill balance-pill-down"><span class="balance-pill-icon">\u2193</span><div><span class="balance-pill-label">Spent</span><b>${inr(spent)}</b></div></div>
   </div>
-  ${totalAvailable>0?`<div class="balance-budget"><div class="balance-budget-row"><span class="mu">Budget used</span><b>${budgetPct}%</b></div><div class="balance-budget-bar"><div class="balance-budget-fill" style="width:${Math.min(100,budgetPct)}%;background:${budgetPct>100?'#fb7185':'linear-gradient(90deg,#4ade80,#22d3ee)'}"></div></div><span class="mu balance-budget-hint">${budgetPct>100?inr(spent-totalAvailable)+' over budget':inr(totalAvailable-spent)+' left of '+inr(totalAvailable)}</span></div>`:''}
+  ${totalAvailable>0?`<div class="balance-budget"><div class="balance-budget-row"><span class="mu">Available funds used</span><b>${budgetPct}%</b></div><div class="balance-budget-bar"><div class="balance-budget-fill" style="width:${Math.min(100,budgetPct)}%;background:${budgetPct>100?'#fb7185':'linear-gradient(90deg,#4ade80,#22d3ee)'}"></div></div><span class="mu balance-budget-hint">${budgetPct>100?inr(spent-totalAvailable)+' above available funds':inr(totalAvailable-spent)+' available after spending'}</span></div>`:''}
  </div>`:`<div class="hero balance-hero balance-empty">
   <b>Welcome!</b>
   <span class="mu">Start tracking your expenses to see your balance here</span>
@@ -475,6 +511,7 @@ views.Settings=function(){
  <button data-act="import"><span>\u{1f4e4} Import CSV</span><span class="mu">Upload from file</span></button>
  <button data-extra="backup"><span>\u{1f4be} Backup (JSON)</span><span class="mu">Full app data</span></button>
  <button data-extra="restore"><span>\u{1f4c2} Restore backup</span><span class="mu">From JSON file</span></button>
+ <button data-extra="exportRecovery"><span>\u{1f6df} Export recovery copy</span><span class="mu">If saved data was rejected</span></button>
 </div>
 <h3>More</h3>
 <div class="menu card settings-menu">
@@ -526,8 +563,6 @@ upgradeInput.onchange=async()=>{
  }catch(e){toast('Backup could not be restored: invalid file.')}
  finally{upgradeInput.value=''}
 };
-function formatTime12(value){const [hh,mm]=String(value||'21:30').split(':').map(Number);const h=hh%12||12;return String(h).padStart(2,'0')+':'+String(mm||0).padStart(2,'0')+' '+(hh>=12?'PM':'AM')}
-function parseTime12(value){const m=String(value||'').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);if(!m)return null;let h=Number(m[1]),min=Number(m[2]);if(h<1||h>12||min>59)return null;h=(h%12)+(m[3].toUpperCase()==='PM'?12:0);return String(h).padStart(2,'0')+':'+String(min).padStart(2,'0')}
 const previousClick=document.onclick;
 document.onclick=async function(e){
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -542,6 +577,7 @@ document.onclick=async function(e){
  }
  if(d.extra==='backup'){exportBackup();return}
  if(d.extra==='restore'){upgradeInput.click();return}
+ if(d.extra==='exportRecovery'){const raw=localStorage.getItem('exp.recovery');if(!raw)return toast('No recovery copy found.');const blob=new Blob([raw],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='expense-tracker-recovery-copy.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
  if(d.extra==='addCategory'){
   const name=$('newCat').value.trim();if(!name||C[name])return toast('Enter a new category name.');
   D.customCats.push({name});C[name]=[name,customColor[D.customCats.length%customColor.length],''];P[name]=P.Other;save();show();toast('Category added');return;
@@ -565,12 +601,20 @@ document.onclick=async function(e){
 };
 const oldReminder=remind;
 function applyRecurring(){
- const now=day(),parts=now.split('-').map(Number);
+ const today=day(),currentKey=today.slice(0,7);
+ const monthParts=key=>key.split('-').map(Number);
+ const nextMonth=key=>{const [year,month]=monthParts(key);const date=new Date(year,month,1);return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')};
  D.recurring.forEach(r=>{
-  const due=parts[2]>=r.day?now.slice(0,7)+'-'+String(r.day).padStart(2,'0'):null;
-  if(!due)return;
-  const key=monthKey(due),exists=D.e.some(x=>x.recurringId===r.id&&monthKey(x.date)===key);
-  if(!exists)D.e.push({id:'rec-'+r.id+'-'+key,amt:Number(r.amt),item:r.item,cat:r.cat,pay:'',date:due,recurringId:r.id});
+  const dueDay=Math.min(28,Math.max(1,Number(r.day)||1));
+  const createdAt=Number(r.id),createdDate=Number.isFinite(createdAt)&&createdAt>946684800000?new Date(createdAt):null;
+  const startKey=createdDate?createdDate.getFullYear()+'-'+String(createdDate.getMonth()+1).padStart(2,'0'):currentKey;
+  for(let key=startKey;key<=currentKey;key=nextMonth(key)){
+   const due=key+'-'+String(dueDay).padStart(2,'0');
+   if(due>today)continue;
+   const entryId='rec-'+r.id+'-'+key;
+   const exists=D.e.some(x=>String(x.id)===entryId||(String(x.recurringId)===String(r.id)&&monthKey(x.date)===key));
+   if(!exists)D.e.push({id:entryId,amt:Number(r.amt),item:r.item,cat:r.cat,pay:'',date:due,recurringId:r.id});
+  }
  });
  save();
 }
@@ -696,7 +740,7 @@ async function initFirebaseCloud(){
  })().catch(e=>{firebaseLoading=null;console.error('Firebase initialization failed',e);setCloudStatus('Cloud services unavailable. Your expenses are still saved on this phone.');throw e});
  return firebaseLoading;
 }
-try{show(true);appStarted=true;$('addFab').hidden=tab==='AI'||tab==='Add'}catch(e){appStarted=false;showStartupError(e)}
+try{show(true);appStarted=true;$('addFab').hidden=tab==='AI'||tab==='Add';if(savedDataWarning)toast(savedDataWarning)}catch(e){appStarted=false;showStartupError(e)}
 window.addEventListener('online',()=>{if(cloudUser&&cloudReady)scheduleCloudBackup()});
 remind();
 window.__nativeAppCheckReady=(async()=>{

@@ -429,6 +429,7 @@ try{
  const raw=localStorage.getItem('exp');
  if(raw){try{Object.assign(D,validateSavedData(JSON.parse(raw)));if(savedDataWarning)try{localStorage.setItem('exp.recovery',raw)}catch(storageError){}}catch(error){try{localStorage.setItem('exp.recovery',raw)}catch(storageError){}savedDataWarning='Saved data could not be loaded safely. A recovery copy is available in Settings.';note=savedDataWarning}}
 }catch(error){savedDataWarning='Local storage is unavailable. Your saved data was not changed.';note=savedDataWarning}
+let aiSuggestionCache=null;
 const save=()=>{aiSuggestionCache=null;try{localStorage.setItem('exp',JSON.stringify(D));scheduleCloudBackup()}catch(e){toast('Could not save. Export a CSV.')}};
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const monthKey=date=>String(date||'').slice(0,7);
@@ -979,7 +980,6 @@ initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailab
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
 let aiSessionChat=[{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}];
-let aiSuggestionCache=null;
 function shuffleArr(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function buildSmartSuggestions(forceShuffle=false){
  if(!forceShuffle&&aiSuggestionCache)return aiSuggestionCache;
@@ -1099,16 +1099,21 @@ const bridge=()=>window.__expenseAIBridge;
 function history(){return bridge()?.getData()?.chat||[]}
 const firebaseConfig={apiKey:"AIzaSyBOaHMOFui3mLjM5WiXm5jbORGzwV5dZNo",authDomain:"daily-expense-tracker-3879b.firebaseapp.com",projectId:"daily-expense-tracker-3879b",appId:"1:899928586264:web:70cdbc6f69fc60e70bab6d"};
 const aiFirebaseApp=getApps().find(app=>app.name==='[DEFAULT]')||initializeApp(firebaseConfig);
-const appCheckReady=Promise.resolve(window.__nativeAppCheckReady).then(async nativeAppCheck=>{
- if(!nativeAppCheck)throw new Error('Native Play Integrity App Check did not initialize.');
- const provider=new CustomProvider({getToken:async()=>{const result=await nativeAppCheck.getToken({forceRefresh:false});return {token:result.token,expireTimeMillis:result.expireTimeMillis};}});
- await initializeAppCheck(aiFirebaseApp,{provider,isTokenAutoRefreshEnabled:true});
- return true;
-});
+let appCheckPromise=null;
+function ensureAppCheck(){
+ if(appCheckPromise)return appCheckPromise;
+ appCheckPromise=Promise.resolve(window.__nativeAppCheckReady).then(async nativeAppCheck=>{
+  if(!nativeAppCheck)throw new Error('Native Play Integrity App Check did not initialize.');
+  const provider=new CustomProvider({getToken:async()=>{const result=await nativeAppCheck.getToken({forceRefresh:false});return {token:result.token,expireTimeMillis:result.expireTimeMillis};}});
+  await initializeAppCheck(aiFirebaseApp,{provider,isTokenAutoRefreshEnabled:true});
+  return true;
+ }).catch(e=>{appCheckPromise=null;throw e});
+ return appCheckPromise;
+}
 function initAI(){
  if(aiModel)return Promise.resolve(aiModel);
  if(aiInitPromise)return aiInitPromise;
- aiInitPromise=appCheckReady.then(()=>{
+ aiInitPromise=ensureAppCheck().then(()=>{
   const ai=getAI(aiFirebaseApp,{backend:new GoogleAIBackend()});
   aiModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{responseMimeType:'application/json',maxOutputTokens:700,thinkingConfig:{thinkingLevel:'MINIMAL'}}},{timeout:30000});
   return aiModel;

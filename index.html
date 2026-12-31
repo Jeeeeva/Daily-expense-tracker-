@@ -363,13 +363,19 @@ const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast biryani 
 const BUILTIN_CATEGORIES=new Set(['Food','Snacks','Rent','Water','EB','Fuel','Transport','Groceries','Bills','Shopping','Health','Entertainment','Bike','Other']);
 const Col={Food:'#f5b942',Snacks:'#f59e0b',Rent:'#c084fc',Water:'#38bdf8',EB:'#facc15',Fuel:'#60a5fa',Transport:'#38bdf8',Groceries:'#4ade80',Bills:'#fb923c',Shopping:'#a78bfa',Health:'#34d399',Entertainment:'#fb7185',Bike:'#a3b4cc',Other:'#94a3b8'};let period='Week',historyCat='All',historyRange='All',historySort='Newest';const FIXED_EXPENSES=new Set(['Rent','Water','EB']);
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let appStarted=false,aiGreetShown=false,aiGreetTimer=null;
+let appStarted=false,aiGreetStarted=false,aiGreetTimer=null,aiGreetCycle=null;
 const startupSplash=document.getElementById('splash');
+function canShowAiGreeting(){
+ if(document.visibilityState==='hidden'||!document.body.classList.contains('startup-complete'))return false;
+ const f=document.getElementById('addFab'),tab=document.querySelector('#nav button.on')?.dataset.tab;
+ return !!f&&!f.hidden&&(tab==='Home'||tab==='History'||tab==='Reports');
+}
 function hideAiGreeting(){const g=document.getElementById('aiGreet');if(!g||g.hidden)return;clearTimeout(aiGreetTimer);aiGreetTimer=null;g.classList.add('is-hiding');setTimeout(()=>{g.hidden=true;g.classList.remove('is-hiding')},280)}
-function showAiGreeting(){if(aiGreetShown)return;const g=document.getElementById('aiGreet'),f=document.getElementById('addFab');if(!g||!f||f.hidden)return;aiGreetShown=true;g.classList.remove('is-hiding');g.hidden=false;clearTimeout(aiGreetTimer);aiGreetTimer=setTimeout(hideAiGreeting,4500)}
+function showAiGreeting(){const g=document.getElementById('aiGreet');if(!g||!canShowAiGreeting())return;g.classList.remove('is-hiding');g.hidden=false;clearTimeout(aiGreetTimer);aiGreetTimer=setTimeout(hideAiGreeting,4500)}
+function startAiGreetingLoop(){if(aiGreetStarted)return;aiGreetStarted=true;setTimeout(()=>{showAiGreeting();aiGreetCycle=setInterval(showAiGreeting,60000)},10000)}
 document.getElementById('aiGreet')?.addEventListener('click',hideAiGreeting);
 document.getElementById('addFab')?.addEventListener('click',hideAiGreeting);
-function finishStartup(event){if(event&& (event.target!==startupSplash||event.animationName!=='out'))return;document.body.classList.add('startup-complete');setTimeout(showAiGreeting,350);}
+function finishStartup(event){if(event&& (event.target!==startupSplash||event.animationName!=='out'))return;document.body.classList.add('startup-complete');startAiGreetingLoop();}
 startupSplash?.addEventListener('animationend',finishStartup);
 setTimeout(()=>finishStartup(),3200);
 function showStartupError(error){

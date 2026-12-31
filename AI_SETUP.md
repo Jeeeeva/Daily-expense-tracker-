@@ -34,9 +34,9 @@ Do not enable enforcement until the installed APK has successfully produced veri
 
 ## Data and privacy
 
-- The app sends full expense descriptions, amounts, categories, dates, payment methods, and category budgets to Gemini when a chat message is sent. The Expense AI screen displays a notice that expense records are sent to Gemini when the user chats. There is no separate per-request consent dialog or privacy toggle in the current app.
-- Chat history is stored in the app's local data and included in the existing optional Firestore backup.
-- Expense additions are shown for review and require confirmation before they are saved.
-- For each chat request, the app calculates monthly, category, and month/category totals from the full expense history. It also sends up to the latest 120 individual expense records plus up to 80 matching records (deduplicated) as transaction-level context, along with current-month money-added records and the latest chat history. The AI does not change or delete existing records.
+- The app sends full expense descriptions, amounts, categories, dates, payment methods, and category budgets to Gemini when a chat message is sent. The Expense AI screen displays a notice in the footer that your records are sent to Gemini when you chat. There is no separate per-request consent dialog or privacy toggle in the current app.
+- Chat history is session-only (kept in memory for the current app session) and is **not** stored in localStorage or included in the optional Firestore backup.
+- Expense additions, edits, and deletions (including money-added deletions) are shown for review and require explicit user confirmation before they are saved, updated, or deleted. Every confirmed change supports Undo via the toast.
+- For each chat request, the app calculates monthly, category, and month/category totals from the full expense history. It also sends up to the latest 120 individual expense records plus up to 100 matching records (deduplicated) as transaction-level context, along with recent and matching money-added records and the latest 8 chat messages.
 - AI answers require an internet connection. The normal expense tracker continues to work if Gemini is unavailable.
 - Gemini Developer API free-tier access has model-specific request and token quotas and can change. Free does not mean unlimited.

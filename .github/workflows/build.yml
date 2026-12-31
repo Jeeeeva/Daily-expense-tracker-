@@ -39,6 +39,8 @@ jobs:
           rm eslint.config.cjs
       - run: npm install
       - run: npx cap add android && npx cap sync android
+      - name: Apply custom app icons
+        run: bash icons.sh
       - name: Configure Firebase for Android
         run: |
           cp google-services.json android/app/google-services.json

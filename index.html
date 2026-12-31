@@ -42,7 +42,7 @@ nav .on{color:#fff;box-shadow:inset 0 3px 0 var(--ac);text-shadow:0 0 12px #a78b
 .ring{width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;background:radial-gradient(closest-side,var(--bg) 80%,transparent 82%),conic-gradient(#5eead4,#7c3aed var(--p),#8884 0);box-shadow:0 0 18px #7c3aed88}
 .set{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #splash{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:20px;background:#0d1122;color:#fff;font-size:24px;font-weight:800;animation:out .5s 2s forwards}
-#splash img{width:150px;animation:pop .8s cubic-bezier(.3,1.6,.5,1) both,pulse 1s .8s ease-in-out infinite alternate}#splash div{animation:up .6s .4s both;text-shadow:0 0 18px #a78bfa}
+#splash img{width:150px;height:150px;border-radius:34px;box-shadow:0 18px 42px rgba(79,70,229,.32);animation:pop .8s cubic-bezier(.3,1.6,.5,1) both,pulse 1s .8s ease-in-out infinite alternate}#splash div{animation:up .6s .4s both;text-shadow:0 0 18px #a78bfa}
 @keyframes glow{to{box-shadow:0 0 30px #a855f777}}@keyframes pulse{to{filter:drop-shadow(0 0 24px #a855f7)}}@keyframes out{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#splash{animation:out .1s 1s forwards!important}}
 
@@ -94,6 +94,17 @@ nav .on,#splash div{text-shadow:none}#splash img{animation:pop .8s both}
 @keyframes expenseAiGlow{0%,100%{filter:drop-shadow(0 3px 6px rgba(99,102,241,.42))}45%{filter:drop-shadow(0 8px 14px rgba(99,102,241,.68)) drop-shadow(0 0 8px rgba(56,189,248,.48))}}
 @keyframes expenseAiHalo{0%,100%{transform:scale(1);opacity:.9}45%{transform:scale(1.07);opacity:1}}
 @media(prefers-reduced-motion:reduce){.ai-fab img{animation:none;will-change:auto}}
+.ai-greet{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px) + 84px);z-index:21;display:inline-flex;align-items:center;gap:7px;padding:7px 13px;min-height:0;width:auto;margin:0;border:1px solid rgba(99,102,241,.28);border-radius:999px;background:#f8fafc;color:#0f172a;font-size:13px;font-weight:700;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.38),0 0 12px rgba(99,102,241,.26);cursor:pointer;transform-origin:85% 100%;animation:aiGreetIn .34s cubic-bezier(.22,1.25,.36,1) both;transition:opacity .26s ease,transform .26s ease}
+.ai-greet::after{content:'';position:absolute;right:21px;bottom:-5px;width:10px;height:10px;background:inherit;border-right:1px solid rgba(99,102,241,.28);border-bottom:1px solid rgba(99,102,241,.28);transform:rotate(45deg)}
+.ai-greet.is-hiding{opacity:0;transform:translate3d(0,6px,0) scale(.92);pointer-events:none}
+.ai-greet:active{transform:scale(.95)}
+.ai-greet[hidden]{display:none!important}
+.ai-greet-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:0 0 8px;box-shadow:0 0 0 0 rgba(34,197,94,.55);animation:aiGreetPulse 1.6s ease-out infinite}
+:root.light .ai-greet{background:#1e293b;color:#f8fafc;border-color:rgba(129,140,248,.35);box-shadow:0 8px 20px rgba(15,23,42,.24)}
+body:not(.startup-complete) .ai-greet,body:has(#nav button[data-tab="Settings"].on) #aiGreet,body:has(#nav button[data-tab="AI"].on) #aiGreet{display:none!important}
+@keyframes aiGreetIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.78)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes aiGreetPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 6px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+@media(prefers-reduced-motion:reduce){.ai-greet,.ai-greet-dot{animation:none}}
 
 /* Four-tab navigation and dashboard refinements */
 nav{grid-template-columns:repeat(4,1fr);z-index:8}nav button{min-height:68px;font-weight:600}nav button.on{color:var(--ac)}
@@ -345,16 +356,20 @@ body:has(#nav button[data-tab="Reports"].on) main#v,
 body:has(.cat-mgr-list) main#v{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))!important}
 body:has(#nav button[data-tab="Settings"].on) main#v{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}
 body:has(#nav button[data-tab="AI"].on) main#v{padding-bottom:0!important}
-</style></head><body><div id="splash"><img src="icon.png" alt="Daily Expense Tracker"><div>Daily Expense Tracker</div></div><main id="v"></main><div id="toast"></div><nav id="nav"></nav><button id="addFab" class="ai-fab" data-tab="AI" aria-label="Open Expense AI" title="Expense AI" hidden><img src="assets/expense-ai-robot.jpg" alt=""></button><dialog id="dlg"></dialog><input id="file" type="file" accept=".csv,text/csv" hidden>
+</style></head><body><div id="splash"><img src="icon.png" alt="Daily Expense Tracker"><div>Daily Expense Tracker</div></div><main id="v"></main><div id="toast"></div><nav id="nav"></nav><button id="aiGreet" class="ai-greet" type="button" data-tab="AI" aria-label="Hi buddy — Open Expense AI" hidden><i class="ai-greet-dot" aria-hidden="true"></i><span>Hi buddy!</span></button><button id="addFab" class="ai-fab" data-tab="AI" aria-label="Open Expense AI" title="Expense AI" hidden><img src="assets/expense-ai-robot.jpg" alt=""></button><dialog id="dlg"></dialog><input id="file" type="file" accept=".csv,text/csv" hidden>
 <script src="recurring-utils.js"></script>
 <script>
 const C={Food:['Food','#ffe1cc','chai coffee tea lunch dinner breakfast biryani dosa food juice'],Snacks:['Snacks','#fce7c3','snack snacks chips biscuit biscuits cake chocolate sweets mixture murukku'],Rent:['Rent','#eaddff','rent house rent room rent monthly rent'],Water:['Water Charge','#c9f0ff','water water charge water bill drinking water tanker'],EB:['EB','#fff0b3','eb electricity electricity bill current bill power bill'],Fuel:['Fuel','#fff0b3','petrol diesel fuel cng'],Transport:['Travel','#d6e6ff','auto cab uber ola bus metro train rapido taxi parking toll flight'],Groceries:['Grocery','#d5f3d9','grocery groceries milk vegetables fruits eggs rice blinkit zepto'],Bills:['Bills','#eaddff','bill wifi internet recharge emi gas'],Shopping:['Shop','#ffdcec','shirt shoes clothes amazon flipkart shopping'],Health:['Health','#ffd2d2','medicine doctor pharmacy hospital gym'],Entertainment:['Fun','#cdf1ff','movie netflix spotify game concert'],Bike:['Bike','#e3f7c4','bike service helmet chain lube tyre microfiber'],Other:['Other','#e8e8ef','']};
 const BUILTIN_CATEGORIES=new Set(['Food','Snacks','Rent','Water','EB','Fuel','Transport','Groceries','Bills','Shopping','Health','Entertainment','Bike','Other']);
 const Col={Food:'#f5b942',Snacks:'#f59e0b',Rent:'#c084fc',Water:'#38bdf8',EB:'#facc15',Fuel:'#60a5fa',Transport:'#38bdf8',Groceries:'#4ade80',Bills:'#fb923c',Shopping:'#a78bfa',Health:'#34d399',Entertainment:'#fb7185',Bike:'#a3b4cc',Other:'#94a3b8'};let period='Week',historyCat='All',historyRange='All',historySort='Newest';const FIXED_EXPENSES=new Set(['Rent','Water','EB']);
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let appStarted=false;
+let appStarted=false,aiGreetShown=false,aiGreetTimer=null;
 const startupSplash=document.getElementById('splash');
-function finishStartup(event){if(event&& (event.target!==startupSplash||event.animationName!=='out'))return;document.body.classList.add('startup-complete');}
+function hideAiGreeting(){const g=document.getElementById('aiGreet');if(!g||g.hidden)return;clearTimeout(aiGreetTimer);aiGreetTimer=null;g.classList.add('is-hiding');setTimeout(()=>{g.hidden=true;g.classList.remove('is-hiding')},280)}
+function showAiGreeting(){if(aiGreetShown)return;const g=document.getElementById('aiGreet'),f=document.getElementById('addFab');if(!g||!f||f.hidden)return;aiGreetShown=true;g.classList.remove('is-hiding');g.hidden=false;clearTimeout(aiGreetTimer);aiGreetTimer=setTimeout(hideAiGreeting,4500)}
+document.getElementById('aiGreet')?.addEventListener('click',hideAiGreeting);
+document.getElementById('addFab')?.addEventListener('click',hideAiGreeting);
+function finishStartup(event){if(event&& (event.target!==startupSplash||event.animationName!=='out'))return;document.body.classList.add('startup-complete');setTimeout(showAiGreeting,350);}
 startupSplash?.addEventListener('animationend',finishStartup);
 setTimeout(()=>finishStartup(),3200);
 function showStartupError(error){

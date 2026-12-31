@@ -17,6 +17,14 @@ The Expense AI screen uses Firebase AI Logic with the Gemini Developer API. It d
 - No reCAPTCHA Enterprise site key is required for the Android APK.
 - The GitHub Actions workflow builds the APK using the repository's configured debug signing certificate. Its SHA-256 fingerprint must match the fingerprint registered for this Android app in Firebase App Check.
 
+## Model verification
+
+The configured model ID, `gemini-3.5-flash-lite`, is listed as a stable Firebase AI Logic model. Firebase's current thinking-level documentation lists `MINIMAL` as supported for Gemini 3.x Flash-Lite models. The current JSON response configuration is retained. Model availability and quotas can change, so recheck the official [supported models](https://firebase.google.com/docs/ai-logic/models) and [thinking configuration](https://firebase.google.com/docs/ai-logic/thinking) pages before future model changes.
+
+## App Check enforcement and API key restriction
+
+Do not enable enforcement until the installed APK has successfully produced verified App Check requests in Firebase Console metrics. After confirming that, enable enforcement for Firebase AI Logic only. Restrict the Android API key in Google Cloud Console to the Android application ID `io.github.jeeeeva.expenses` and the SHA-1 signing certificate fingerprint used by the installed APK. Do not copy a fingerprint from a different signing key.
+
 ## Testing
 
 1. Build and install the latest APK from `feature/four-tab-ui-redesign`.
@@ -26,9 +34,9 @@ The Expense AI screen uses Firebase AI Logic with the Gemini Developer API. It d
 
 ## Data and privacy
 
-- The app sends full expense descriptions, amounts, categories, dates, payment methods, and category budgets to Gemini when a chat message is sent. The user explicitly selected full-detail access.
+- The app sends full expense descriptions, amounts, categories, dates, payment methods, and category budgets to Gemini when a chat message is sent. The Expense AI screen displays a notice that expense records are sent to Gemini when the user chats. There is no separate per-request consent dialog or privacy toggle in the current app.
 - Chat history is stored in the app's local data and included in the existing optional Firestore backup.
 - Expense additions are shown for review and require confirmation before they are saved.
-- The AI reads up to the latest 1,000 expense records per request. It does not change or delete existing records.
+- For each chat request, the app calculates monthly, category, and month/category totals from the full expense history. It also sends up to the latest 120 individual expense records plus up to 80 matching records (deduplicated) as transaction-level context, along with current-month money-added records and the latest chat history. The AI does not change or delete existing records.
 - AI answers require an internet connection. The normal expense tracker continues to work if Gemini is unavailable.
 - Gemini Developer API free-tier access has model-specific request and token quotas and can change. Free does not mean unlimited.

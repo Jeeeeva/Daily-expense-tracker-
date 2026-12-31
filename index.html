@@ -294,15 +294,19 @@ button.settings-quick-card:active{transform:scale(.985);border-color:#6366f1}
 .balance-empty-badge svg{width:24px;height:24px}
 .balance-empty b{font-size:22px!important;color:#fff;margin-bottom:6px;line-height:1.25}
 .balance-empty .mu{font-size:13px!important;color:rgba(255,255,255,.78);max-width:260px}
-.home-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}
-.home-add-btn,.home-money-btn{height:48px!important;min-height:48px!important;border-radius:14px!important;font-size:14.5px!important;font-weight:600!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:7px;margin:0!important;padding:0 12px!important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s,opacity .15s}
-.home-add-btn svg,.home-money-btn svg{width:18px;height:18px;flex:none}
+.home-actions{display:grid;grid-template-columns:1fr 1fr 48px;gap:9px;margin:14px 0 18px}
+.home-add-btn,.home-money-btn{height:48px!important;min-height:48px!important;border-radius:14px!important;font-size:14px!important;font-weight:600!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:6px;margin:0!important;padding:0 10px!important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s,opacity .15s;white-space:nowrap}
+.home-add-btn svg,.home-money-btn svg{width:17px;height:17px;flex:none}
 .home-add-btn{background:linear-gradient(135deg,#4f46e5,#6366f1)!important;color:#fff!important;border:0!important;box-shadow:0 4px 12px rgba(79,70,229,.28)!important}
 .home-add-btn:active{transform:scale(.97);opacity:.92}
 .home-money-btn{background:var(--card)!important;border:1px solid var(--ui-border)!important;color:var(--tx)!important}
 .home-money-btn:active{transform:scale(.97);background:rgba(99,102,241,.12)!important}
 :root.light .home-money-btn{background:#fff!important;border-color:rgba(15,23,42,.12)!important;color:#1e293b!important;box-shadow:0 1px 3px rgba(15,23,42,.05)}
 :root.light .home-money-btn:active{background:#f1f5f9!important}
+.home-mic-btn{width:48px!important;height:48px!important;min-height:48px!important;min-width:48px!important;padding:0!important;margin:0!important;border-radius:14px!important;border:1px solid rgba(129,140,248,.35)!important;background:rgba(99,102,241,.16)!important;color:#a5b4fc!important;display:grid!important;place-items:center!important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s}
+.home-mic-btn svg{width:20px;height:20px}
+.home-mic-btn:active{transform:scale(.94);background:rgba(99,102,241,.28)!important}
+:root.light .home-mic-btn{background:#eef2ff!important;border-color:#c7d2fe!important;color:#4f46e5!important}
 .home-today{margin-top:4px}
 .home-today-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px!important}
 .home-today-head>span:first-child{font-size:16px;font-weight:700;color:var(--tx)}
@@ -476,6 +480,7 @@ document.onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.open)ask(d.open);
 else if(d.act=='money'){ask('money')}
+else if(d.act=='voiceAdd'){window.__startAIVoice=true;tab='AI';show(true)}
 else if(d.act=='bike'){f={...fresh(),bike:'Petrol',cat:'Fuel',picked:true};tab='Add';show(true)}
 else if(d.kind){f.bike=d.kind;f.cat=d.kind=='Petrol'?'Fuel':'Bike';show()}
 else if(d.period){period=d.period;show(true)}
@@ -565,6 +570,7 @@ views.Home=function(){
  <div class="home-actions">
   <button class="primary home-add-btn" data-tab="Add">${plusSvg}<span>Add Expense</span></button>
   <button class="secondary home-money-btn" data-act="money">${plusSvg}<span>Add Money</span></button>
+  <button class="home-mic-btn" type="button" data-act="voiceAdd" aria-label="Voice quick-add" title="Voice quick-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
  </div>
  ${limitVal>0?`<div class="home-limit-chip"><span class="mu">Daily limit</span><div class="home-limit-bar"><i style="width:${Math.min(100,limitPct)}%;background:${limitBg}"></i></div><b>${inr(todayTotal)} <span class="mu">/ ${inr(limitVal)}</span></b></div>`:''}
  ${todayExpenses.length||recentMoney.length?`<div class="home-today">
@@ -951,26 +957,81 @@ initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailab
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
 let aiSessionChat=[{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}];
-const AI_SUGGESTIONS_POOL=[
-"How much did I spend on food this month?",
-"Compare my spending this month vs last month",
-"What is my biggest expense category?",
-"Add ₹120 for petrol, ₹60 for coffee",
-"How much money do I have left this month?",
-"Show me my top 3 spending categories",
-"Did I exceed any category budget?",
-"What was my total spending last week?",
-"Add ₹350 for groceries and ₹200 for electricity bill",
-"How does my Entertainment spending look?",
-"Summarize my expenses for today",
-"What's my current balance?"
-];
-function shuffleArr(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
-let aiSuggestions=shuffleArr(AI_SUGGESTIONS_POOL).slice(0,4);
+function buildSmartSuggestions(){
+ const cur=D.cur||'₹',fmt=n=>cur+Math.round(Number(n)||0).toLocaleString('en-IN');
+ const todayStr=day(),monthK=todayStr.slice(0,7);
+ const [yy,mm,dd]=todayStr.split('-').map(Number);
+ const prevD=new Date(yy,mm-2,1),prevK=prevD.getFullYear()+'-'+String(prevD.getMonth()+1).padStart(2,'0');
+ const daysInMonth=new Date(yy,mm,0).getDate(),daysLeft=Math.max(1,daysInMonth-dd+1);
+ const all=D.e||[],curM=all.filter(x=>String(x.date||'').startsWith(monthK)),prevM=all.filter(x=>String(x.date||'').startsWith(prevK));
+ const out=[],push=(tag,tone,label,prompt)=>{if(out.length<4&&!out.some(x=>x.label===label))out.push({tag,tone,label,prompt})};
+ const curByCat={},prevByCat={},curVarByCat={};
+ for(const x of curM){const a=Number(x.amt)||0;curByCat[x.cat]=(curByCat[x.cat]||0)+a;if(!FIXED_EXPENSES.has(x.cat))curVarByCat[x.cat]=(curVarByCat[x.cat]||0)+a}
+ for(const x of prevM){if(!FIXED_EXPENSES.has(x.cat))prevByCat[x.cat]=(prevByCat[x.cat]||0)+(Number(x.amt)||0)}
+ // 1. Budget exceeded or >=80% used
+ const bEntries=Object.entries(D.categoryBudgets||{}).map(([c,lim])=>{const l=Number(lim)||0,s=curByCat[c]||0;return l>0?{c,l,s,pct:Math.round(s/l*100)}:null}).filter(Boolean).sort((a,b)=>b.pct-a.pct);
+ if(bEntries[0]&&bEntries[0].pct>=100){
+  const b=bEntries[0],over=b.s-b.l;
+  push('Alert','warn',`${b.c} is ${fmt(over)} over budget — how to cut back?`,`My ${b.c} spending is ${fmt(b.s)} vs my ${fmt(b.l)} budget this month (${fmt(over)} over). Give me 3 practical ways to cut back and save.`);
+ }else if(bEntries[0]&&bEntries[0].pct>=80){
+  const b=bEntries[0],left=Math.max(0,b.l-b.s);
+  push('Budget','warn',`${b.c} at ${b.pct}% of cap (${fmt(left)} left)`,`My ${b.c} spending is ${fmt(b.s)} out of my ${fmt(b.l)} budget (${b.pct}% used, ${fmt(left)} left). How can I stay under budget for the rest of the month?`);
+ }
+ // 2. Variable category spike vs last month
+ const spikes=Object.entries(curVarByCat).map(([c,s])=>{const p=prevByCat[c]||0,diff=s-p,pct=p>0?Math.round(diff/p*100):0;return p>0&&diff>=100&&pct>=15?{c,s,p,diff,pct}:null}).filter(Boolean).sort((a,b)=>b.diff-a.diff);
+ if(spikes[0]){
+  const sp=spikes[0];
+  push('Trend','trend',`${sp.c} is up ${sp.pct}% vs last month — why?`,`My ${sp.c} spending rose from ${fmt(sp.p)} last month to ${fmt(sp.s)} this month (+${sp.pct}%). Explain what drove it and how to save ${fmt(sp.diff)}.`);
+ }
+ // 3. Top variable category 20% saving target
+ const topVar=Object.entries(curVarByCat).sort((a,b)=>b[1]-a[1])[0];
+ if(topVar&&topVar[1]>=100){
+  const [c,s]=topVar,saveAmt=Math.round(s*0.2);
+  push('Save','save',`Save ${fmt(saveAmt)}/mo by trimming ${c} 20%`,`${c} is my biggest variable category at ${fmt(s)} this month. Give me concrete ways to trim it by 20% and save around ${fmt(saveAmt)} next month.`);
+ }
+ // 4. Frequent small spend leak (same item >=3 times this month)
+ const freq={};
+ for(const x of curM){if(FIXED_EXPENSES.has(x.cat))continue;const k=String(x.item||'').trim().toLowerCase();if(!k)continue;freq[k]??={name:String(x.item).trim(),n:0,tot:0};freq[k].n++;freq[k].tot+=Number(x.amt)||0}
+ const leak=Object.values(freq).filter(x=>x.n>=3&&x.tot>=50).sort((a,b)=>b.tot-a.tot)[0];
+ if(leak){
+  push('Leak','save',`${leak.name} ×${leak.n} (${fmt(leak.tot)}) — ways to trim?`,`I logged "${leak.name}" ${leak.n} times totaling ${fmt(leak.tot)} this month. Spot other frequent small spends and show how much I could save monthly.`);
+ }
+ // 5. Safe daily spending runway from monthly balance
+ const opening=D.balanceMonths?.[monthK]?.opening;
+ if(opening!==undefined&&Number.isFinite(Number(opening))){
+  const rem=monthBalance(monthK);
+  if(rem!==null&&rem<0){
+   push('Alert','warn',`Over balance by ${fmt(Math.abs(rem))} — what to pause?`,`My balance is negative by ${fmt(Math.abs(rem))} this month. Which variable expenses should I pause to recover?`);
+  }else if(rem!==null&&rem>0){
+   const perDay=Math.floor(rem/daysLeft);
+   push('Plan','info',`${fmt(perDay)}/day safe limit for ${daysLeft} day${daysLeft===1?'':'s'} left`,`I have ${fmt(rem)} remaining for the next ${daysLeft} day(s) of this month (~${fmt(perDay)}/day). Build a simple plan so I end with savings.`);
+  }
+ }
+ // 6. Week-over-week variable spend trend
+ const wNow=sum(all.filter(x=>!FIXED_EXPENSES.has(x.cat)&&x.date>=day(6)&&x.date<=todayStr));
+ const wPrev=sum(all.filter(x=>!FIXED_EXPENSES.has(x.cat)&&x.date>=day(13)&&x.date<=day(7)));
+ if(wNow>0&&wPrev>0&&Math.abs(wNow-wPrev)>=50){
+  if(wNow>wPrev)push('Trend','trend',`Up ${fmt(wNow-wPrev)} vs last week — check where`,`My variable spending is ${fmt(wNow)} in the last 7 days vs ${fmt(wPrev)} the prior week. Show where the extra ${fmt(wNow-wPrev)} went and how to save.`);
+  else push('Win','save',`Down ${fmt(wPrev-wNow)} vs last week — save more?`,`My variable spending dropped from ${fmt(wPrev)} to ${fmt(wNow)} this week! Summarize what improved and suggest one more easy saving win.`);
+ }
+ // 7. Fallbacks focused on saving money & quick AI actions
+ const fallbacks=[
+  {tag:'Save',tone:'save',label:'Build me a simple monthly saving plan',prompt:'Analyze my spending patterns and build a practical monthly saving plan excluding Rent, Water, and EB.'},
+  {tag:'Tip',tone:'info',label:'Which habits are costing me the most?',prompt:'Analyze my variable expenses and show which habits or categories cost me the most, with quick tips to save money.'},
+  {tag:'Quick',tone:'info',label:'Add ₹120 for petrol, ₹40 for chai',prompt:'Add ₹120 for petrol, ₹40 for chai'},
+  {tag:'Edit',tone:'trend',label:"Change today's lunch amount to ₹250",prompt:"Change today's lunch amount to ₹250"}
+ ];
+ for(const fb of fallbacks){if(out.length>=4)break;push(fb.tag,fb.tone,fb.label,fb.prompt)}
+ return out;
+}
 window.__expenseAIBridge={
  setView:(fn)=>{views.AI=fn},
  getData:()=>({expenses:(D.e||[]).map(x=>({id:String(x.id),date:x.date,item:x.item,amount:Number(x.amt),category:x.cat,payment:x.pay||''})),moneyIn:(D.moneyIn||[]).map(x=>({id:String(x.id),date:x.date,description:x.description,amount:Number(x.amount),source:x.source||''})),balanceMonths:D.balanceMonths||{},budgets:D.categoryBudgets||{},currency:D.cur||'₹',today:day(),categories:Object.keys(C),chat:aiSessionChat}),
+ getSmartSuggestions:()=>buildSmartSuggestions(),
  addExpenses:(items)=>{if(!Array.isArray(items)||!items.length)throw new Error('No expenses to add.');const allowed=new Set(Object.keys(C));const clean=items.map((x,i)=>{const amount=Number(x.amount),date=/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?String(x.date):day();if(!(amount>0)||!Number.isFinite(amount))throw new Error('Invalid amount in expense '+(i+1));const category=allowed.has(x.category)?x.category:'Other';return{id:String(Date.now())+'-'+i+'-'+Math.random().toString(36).slice(2,7),date,item:String(x.item||'Expense').slice(0,100),amt:amount,cat:category,pay:['UPI','Cash','Card'].includes(x.payment)?x.payment:''}});undoType='expenses';undo=JSON.stringify(D.e);D.e.push(...clean);save();show();return clean.length},
+ editExpenses:(edits)=>{if(!Array.isArray(edits)||!edits.length)throw new Error('No expenses selected to edit.');const allowed=new Set(Object.keys(C)),map=new Map();edits.forEach(e=>{if(e&&e.id!=null)map.set(String(e.id),e)});let count=0;const next=D.e.map(x=>{const p=map.get(String(x.id));if(!p)return x;const upd={...x};let changed=false;if(p.item!==undefined){const v=String(p.item||'').trim().slice(0,100);if(v&&v!==x.item){upd.item=v;changed=true}}if(p.amount!==undefined){const v=Number(p.amount);if(Number.isFinite(v)&&v>0&&Math.abs(v-Number(x.amt))>1e-9){upd.amt=v;changed=true}}if(p.category!==undefined&&allowed.has(p.category)&&p.category!==x.cat){upd.cat=p.category;changed=true}if(p.date!==undefined&&/^\d{4}-\d{2}-\d{2}$/.test(String(p.date))&&p.date!==x.date){upd.date=String(p.date);changed=true}if(p.payment!==undefined&&['UPI','Cash','Card',''].includes(p.payment)&&p.payment!==(x.pay||'')){upd.pay=p.payment;changed=true}if(changed)count++;return upd});if(!count)throw new Error('No matching changes to apply.');undoType='expenses';undo=JSON.stringify(D.e);D.e=next;save();show();toast('Updated '+count+' expense'+(count===1?'':'s'),true);return{count}},
+ deleteExpenses:(ids)=>{if(!Array.isArray(ids)||!ids.length)throw new Error('No expenses selected to delete.');const target=new Set(ids.map(String));const removed=D.e.filter(x=>target.has(String(x.id)));if(!removed.length)throw new Error('Matching expenses were not found.');undoType='expenses';undo=JSON.stringify(D.e);D.e=D.e.filter(x=>!target.has(String(x.id)));save();show();toast('Deleted '+removed.length+' expense'+(removed.length===1?'':'s'),true);return{count:removed.length,total:sum(removed)}},
+ notify:(msg)=>{toast(msg)},
  saveChat:(messages)=>{aiSessionChat=Array.isArray(messages)?messages.slice(-20):[]},
 };
 
@@ -980,7 +1041,7 @@ import { getApp, getApps, initializeApp } from 'https://www.gstatic.com/firebase
 import { initializeAppCheck, CustomProvider } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js';
 
-let aiModel=null,aiInitPromise=null,pendingAction=null,aiBusy=false,thinkingTimer=null,thinkingIndex=0;
+let aiModel=null,aiInitPromise=null,pendingAction=null,aiBusy=false,thinkingTimer=null,thinkingIndex=0,aiRec=null,aiListening=false;
 const thinkingPhrases=['Thinking…','Processing your request…','Fetching your expense records…','Checking the numbers…','Cooking up an answer…','Putting it together…'];
 const escAI=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bridge=()=>window.__expenseAIBridge;
@@ -998,32 +1059,61 @@ function initAI(){
  if(aiInitPromise)return aiInitPromise;
  aiInitPromise=appCheckReady.then(()=>{
   const ai=getAI(aiFirebaseApp,{backend:new GoogleAIBackend()});
-  aiModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{responseMimeType:'application/json',maxOutputTokens:500,thinkingConfig:{thinkingLevel:'MINIMAL'}}},{timeout:30000});
+  aiModel=getGenerativeModel(ai,{model:'gemini-3.5-flash-lite',generationConfig:{responseMimeType:'application/json',maxOutputTokens:700,thinkingConfig:{thinkingLevel:'MINIMAL'}}},{timeout:30000});
   return aiModel;
  }).catch(e=>{aiInitPromise=null;throw e});
  return aiInitPromise;
 }
-function aiSugIcon(text){
+function aiSugIcon(text,tag=''){
+ const k=String(tag||'').toLowerCase();
+ if(k==='save'||k==='win')return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>';
+ if(k==='leak')return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+ if(k==='alert'||k==='budget')return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>';
+ if(k==='plan')return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+ if(k==='trend')return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>';
  const t=String(text||'').toLowerCase();
+ if(/change|edit|move|update/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+ if(/delete|remove/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
  if(/add|₹|\$|spent.*for/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
- if(/compar|trend|week|entertainment|look/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>';
- if(/budget|exceed|biggest|top/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-6"/></svg>';
- if(/balance|left|money/.test(t))return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>';
- return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.4l-1.9-5.8L4 10.7l6.1-1.9z"/></svg>';
 }
 const aiSendIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14-7-4 14-3-5-7-2z"/></svg>';
+const aiMicIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>';
 const aiSpinnerIcon='<svg class="ai-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
+function formatEditDiff(e,cur){
+ const rows=[];
+ if(e.after.amount!==undefined&&Math.abs(e.after.amount-Number(e.before.amount))>1e-9){
+  rows.push(['Amount',cur+Number(e.before.amount).toLocaleString('en-IN'),cur+Number(e.after.amount).toLocaleString('en-IN')]);
+ }
+ if(e.after.item!==undefined&&e.after.item!==e.before.item){
+  rows.push(['Item',e.before.item,e.after.item]);
+ }
+ if(e.after.category!==undefined&&e.after.category!==e.before.category){
+  rows.push(['Category',e.before.category,e.after.category]);
+ }
+ if(e.after.payment!==undefined&&e.after.payment!==(e.before.payment||'')){
+  rows.push(['Payment',e.before.payment||'None',e.after.payment||'None']);
+ }
+ if(e.after.date!==undefined&&e.after.date!==e.before.date){
+  rows.push(['Date',e.before.date,e.after.date]);
+ }
+ return rows;
+}
 function chatMarkup(){
  const chat=history();
  const isInitial=chat.length<=1&&!aiBusy;
- if(isInitial&&!aiSuggestions.length)aiSuggestions=shuffleArr(AI_SUGGESTIONS_POOL).slice(0,4);
+ const smartList=isInitial?(bridge()?.getSmartSuggestions?.()||[]):[];
  const canClear=chat.length>1&&!aiBusy;
- const welcome=isInitial?`<div class="ai-hero"><div class="ai-halo"><img class="ai-mark" src="assets/expense-ai-robot.jpg" alt="Expense AI assistant"></div><h2>How can I help today?</h2><p>Ask about your spending, compare months, or type expenses to log them.</p><div class="ai-suggestions">${aiSuggestions.map(s=>`<button class="ai-sug-chip" type="button" data-suggestion="${escAI(s)}"><span class="ai-sug-ic" aria-hidden="true">${aiSugIcon(s)}</span><span class="ai-sug-tx">${escAI(s)}</span></button>`).join('')}</div></div>`:'';
+ const welcome=isInitial?`<div class="ai-hero"><div class="ai-halo"><img class="ai-mark" src="assets/expense-ai-robot.jpg" alt="Expense AI assistant"></div><h2>Smart insights for you</h2><p>Personalized from your spending — tap a card to save money, or type below.</p><div class="ai-suggestions">${smartList.map(s=>`<button class="ai-sug-chip tone-${escAI(s.tone||'info')}" type="button" data-suggestion="${escAI(s.prompt)}"><span class="ai-sug-ic" aria-hidden="true">${aiSugIcon(s.prompt,s.tag)}</span><span class="ai-sug-body"><span class="ai-sug-tag">${escAI(s.tag||'Tip')}</span><span class="ai-sug-tx">${escAI(s.label)}</span></span></button>`).join('')}</div></div>`:'';
  const msgs=isInitial?'':chat.map(m=>m.role==='user'
   ?`<div class="ai-msg user"><div class="ai-bubble">${escAI(m.text)}</div></div>`
   :`<div class="ai-msg bot"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble">${escAI(m.text)}</div></div>`
  ).join('')+(aiBusy?`<div class="ai-msg bot" id="aiThinking"><span class="ai-av" aria-hidden="true"><img src="assets/expense-ai-robot.jpg" alt=""></span><div class="ai-bubble ai-thinking"><span class="ai-dots"><i></i><i></i><i></i></span><span id="aiThinkingText">${thinkingPhrases[thinkingIndex]}</span></div></div>`:'');
- const action=pendingAction?`<div class="ai-pending"><div class="ai-pending-head"><b>Review before saving</b><span class="ai-pending-badge">${pendingAction.expenses.length} item${pendingAction.expenses.length===1?'':'s'}</span></div><div class="ai-pending-list">${pendingAction.expenses.map(x=>`<div class="ai-pending-row"><div class="ai-pending-meta"><span class="ai-pending-name">${escAI(x.item)}</span><span class="ai-pending-sub">${escAI(x.category)} · ${escAI(x.date)}</span></div><b class="ai-pending-amt">${escAI((bridge().getData().currency||'₹')+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><div class="ai-pending-total"><span>Total</span><b>${escAI((bridge().getData().currency||'₹')+pendingAction.expenses.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b></div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="primary" type="button" id="aiConfirm">Confirm &amp; save</button></div></div>`:'';
+ const cur=bridge().getData().currency||'₹';
+ const isDel=pendingAction?.type==='delete',isEdit=pendingAction?.type==='edit';
+ const action=pendingAction?(isEdit
+  ?`<div class="ai-pending is-edit"><div class="ai-pending-head"><b>Confirm changes</b><span class="ai-pending-badge">${pendingAction.edits.length} edit${pendingAction.edits.length===1?'':'s'}</span></div><div class="ai-pending-list">${pendingAction.edits.map(e=>`<div class="ai-edit-block"><div class="ai-edit-title"><span>${escAI(e.before.item)}</span><small>${escAI(e.before.date)}</small></div>${formatEditDiff(e,cur).map(([lbl,b,a])=>`<div class="ai-edit-diff"><span class="ai-edit-lbl">${escAI(lbl)}</span><span class="ai-edit-vals"><s class="ai-old">${escAI(b)}</s><span class="ai-arr" aria-hidden="true">→</span><b class="ai-new">${escAI(a)}</b></span></div>`).join('')}</div>`).join('')}</div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="ai-edit-confirm" type="button" id="aiConfirm">Confirm update</button></div></div>`
+  :`<div class="ai-pending${isDel?' is-delete':''}"><div class="ai-pending-head"><b>${isDel?'Confirm deletion':'Review before saving'}</b><span class="ai-pending-badge">${pendingAction.expenses.length} item${pendingAction.expenses.length===1?'':'s'}</span></div><div class="ai-pending-list">${pendingAction.expenses.map(x=>`<div class="ai-pending-row"><div class="ai-pending-meta"><span class="ai-pending-name">${escAI(x.item)}</span><span class="ai-pending-sub">${escAI(x.category)} · ${escAI(x.date)}</span></div><b class="ai-pending-amt">${isDel?'−':''}${escAI(cur+Number(x.amount).toLocaleString('en-IN'))}</b></div>`).join('')}</div><div class="ai-pending-total"><span>${isDel?'Total to delete':'Total'}</span><b>${escAI(cur+pendingAction.expenses.reduce((a,x)=>a+Number(x.amount||0),0).toLocaleString('en-IN'))}</b></div><div class="ai-actions"><button class="secondary" type="button" id="aiCancel">Cancel</button><button class="${isDel?'ai-del-confirm':'primary'}" type="button" id="aiConfirm">${isDel?'Confirm delete':'Confirm &amp; save'}</button></div></div>`):'';
  return `<div class="ai-wrap">
   <header class="ai-header">
    <button class="ai-icon-btn ai-back" type="button" data-tab="Home" aria-label="Back to Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>Home</span></button>
@@ -1037,14 +1127,15 @@ function chatMarkup(){
   ${action}
   <div class="ai-compose-wrap">
    <div class="ai-compose">
-    <textarea id="aiPrompt" rows="1" placeholder="Ask about your expenses or add one…" ${aiBusy?"disabled":""}></textarea>
+    <textarea id="aiPrompt" rows="1" placeholder="${aiListening?'Listening… speak now':'Ask, add, edit, or delete…'}" ${aiBusy?"disabled":""}></textarea>
+    <button class="ai-mic-btn${aiListening?' listening':''}" type="button" id="aiMic" aria-label="${aiListening?'Stop listening':'Voice input'}" ${aiBusy?"disabled":""}>${aiMicIcon}</button>
     <button class="ai-send-btn" type="button" id="aiSend" aria-label="${aiBusy?"Thinking":"Send message"}" ${aiBusy?"disabled":""}>${aiBusy?aiSpinnerIcon:aiSendIcon}</button>
    </div>
-   <p class="ai-foot">AI can make mistakes · Review every expense before saving</p>
+   <p class="ai-foot">AI can make mistakes · Review every change before confirming</p>
   </div>
  </div>`;
 }
-window.addEventListener('expense-ai-render',()=>{const v=document.getElementById('v');if(v&&window.currentExpenseTab==='AI'){aiSuggestions=shuffleArr(AI_SUGGESTIONS_POOL).slice(0,4);v.innerHTML=chatMarkup();wireChat()}});
+window.addEventListener('expense-ai-render',()=>{const v=document.getElementById('v');if(v&&window.currentExpenseTab==='AI'){v.innerHTML=chatMarkup();wireChat()}});
 const aiStyle=document.createElement('style');
 aiStyle.textContent=`
 body.ai-open{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 calc(64px + env(safe-area-inset-bottom,0px)) 0!important;max-width:100%!important;margin:0!important;overscroll-behavior:none}
@@ -1075,12 +1166,27 @@ body.ai-open #v{flex:1 1 auto;min-height:0;width:100%;max-width:100%;margin:0;ov
 .ai-hero h2{font-size:21px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:-.02em;margin:0 0 6px;color:var(--tx)}
 .ai-hero p{font-size:13.5px;line-height:1.45;color:var(--mu);margin:0 0 18px;max-width:340px}
 .ai-suggestions{display:grid;grid-template-columns:1fr;gap:9px;width:100%;padding:0;flex:0 0 auto}
-.ai-sug-chip{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--ui-border);color:var(--tx);border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:500;cursor:pointer;text-align:left;line-height:1.35;min-height:52px;height:auto;white-space:normal;width:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s ease,background .12s ease,border-color .12s ease}
+.ai-sug-chip{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--ui-border);color:var(--tx);border-radius:14px;padding:11px 13px;font-size:13.5px;font-weight:500;cursor:pointer;text-align:left;line-height:1.32;min-height:56px;height:auto;white-space:normal;width:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s ease,background .12s ease,border-color .12s ease}
 :root.light .ai-sug-chip{background:#fff;border-color:rgba(15,23,42,.09);box-shadow:0 1px 3px rgba(15,23,42,.05)}
-.ai-sug-ic{width:32px;height:32px;border-radius:9px;flex:0 0 32px;display:grid;place-items:center;background:rgba(99,102,241,.16);color:#818cf8}
+.ai-sug-ic{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:grid;place-items:center;background:rgba(99,102,241,.16);color:#818cf8}
 :root.light .ai-sug-ic{background:#eef2ff;color:#4f46e5}
 .ai-sug-ic svg{width:17px;height:17px}
-.ai-sug-tx{min-width:0;flex:1}
+.ai-sug-body{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
+.ai-sug-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a5b4fc;line-height:1.1}
+:root.light .ai-sug-tag{color:#4f46e5}
+.ai-sug-tx{min-width:0;width:100%;font-size:13px;font-weight:600;color:var(--tx)}
+.ai-sug-chip.tone-save .ai-sug-ic{background:rgba(16,185,129,.16);color:#34d399}
+.ai-sug-chip.tone-save .ai-sug-tag{color:#34d399}
+:root.light .ai-sug-chip.tone-save .ai-sug-ic{background:#ecfdf5;color:#059669}
+:root.light .ai-sug-chip.tone-save .ai-sug-tag{color:#059669}
+.ai-sug-chip.tone-warn .ai-sug-ic{background:rgba(244,63,94,.16);color:#fb7185}
+.ai-sug-chip.tone-warn .ai-sug-tag{color:#fb7185}
+:root.light .ai-sug-chip.tone-warn .ai-sug-ic{background:#fff1f2;color:#e11d48}
+:root.light .ai-sug-chip.tone-warn .ai-sug-tag{color:#e11d48}
+.ai-sug-chip.tone-trend .ai-sug-ic{background:rgba(245,158,11,.16);color:#fbbf24}
+.ai-sug-chip.tone-trend .ai-sug-tag{color:#fbbf24}
+:root.light .ai-sug-chip.tone-trend .ai-sug-ic{background:#fffbeb;color:#d97706}
+:root.light .ai-sug-chip.tone-trend .ai-sug-tag{color:#d97706}
 .ai-sug-chip:active{transform:scale(.97);background:rgba(79,70,229,.14);border-color:rgba(129,140,248,.48)}
 :root.light .ai-sug-chip:active{background:#f5f3ff;border-color:#a5b4fc}
 .ai-msg{display:flex;align-items:flex-end;gap:8px;width:100%;animation:aiMsgIn .2s ease-out both}
@@ -1100,6 +1206,29 @@ body.ai-open #v{flex:1 1 auto;min-height:0;width:100%;max-width:100%;margin:0;ov
 @keyframes aiPulse{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
 .ai-pending{flex:0 0 auto;border:1px solid rgba(129,140,248,.38);border-radius:16px;padding:14px;background:var(--card);margin:6px max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px));box-shadow:0 4px 16px rgba(15,23,42,.2)}
 :root.light .ai-pending{background:#fff;border-color:#c7d2fe;box-shadow:0 4px 14px rgba(79,70,229,.08)}
+.ai-pending.is-delete{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.08)}
+:root.light .ai-pending.is-delete{background:#fff1f2;border-color:#fecdd3}
+.ai-pending.is-delete .ai-pending-badge{background:rgba(251,113,133,.2);color:#fb7185}
+:root.light .ai-pending.is-delete .ai-pending-badge{background:#ffe4e6;color:#e11d48}
+.ai-pending.is-delete .ai-pending-amt{color:#fb7185}
+.ai-del-confirm{background:linear-gradient(135deg,#e11d48,#f43f5e)!important;color:#fff!important;border:0!important}
+.ai-pending.is-edit{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08)}
+:root.light .ai-pending.is-edit{background:#fffbeb;border-color:#fde68a}
+.ai-pending.is-edit .ai-pending-badge{background:rgba(245,158,11,.2);color:#fbbf24}
+:root.light .ai-pending.is-edit .ai-pending-badge{background:#fef3c7;color:#b45309}
+.ai-edit-block{padding:8px 0;border-bottom:1px solid var(--ui-border);display:flex;flex-direction:column;gap:5px}
+.ai-edit-block:last-child{border-bottom:0}
+.ai-edit-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ai-edit-title span{font-size:13.5px;font-weight:700;color:var(--tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-edit-title small{font-size:11.5px;color:var(--mu);white-space:nowrap}
+.ai-edit-diff{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
+.ai-edit-lbl{color:var(--mu);font-weight:500}
+.ai-edit-vals{display:inline-flex;align-items:center;gap:6px;min-width:0;font-variant-numeric:tabular-nums}
+.ai-old{color:var(--mu);text-decoration:line-through;opacity:.85}
+.ai-arr{color:#f59e0b;font-weight:700}
+.ai-new{color:var(--tx);font-weight:700;background:rgba(245,158,11,.16);padding:2px 7px;border-radius:6px}
+:root.light .ai-new{background:#fef3c7;color:#92400e}
+.ai-edit-confirm{background:linear-gradient(135deg,#d97706,#f59e0b)!important;color:#fff!important;border:0!important}
 .ai-pending-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .ai-pending-head b{font-size:14.5px;color:var(--tx)}
 .ai-pending-badge{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:rgba(99,102,241,.16);color:#a5b4fc}
@@ -1118,12 +1247,18 @@ body.ai-open #v{flex:1 1 auto;min-height:0;width:100%;max-width:100%;margin:0;ov
 :root.light .ai-actions .secondary{border-color:#cbd5e1;color:#334155}
 .ai-compose-wrap{flex:0 0 auto;padding:8px max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px));background:var(--bg);border-top:1px solid var(--ui-border)}
 :root.light .ai-compose-wrap{background:#f8fafc;border-top-color:rgba(15,23,42,.08)}
-.ai-compose{display:flex;align-items:flex-end;gap:8px;width:100%;padding:5px 5px 5px 14px;border-radius:24px;background:var(--card);border:1px solid var(--ui-border);transition:border-color .15s}
+.ai-compose{display:flex;align-items:flex-end;gap:6px;width:100%;padding:5px 5px 5px 14px;border-radius:24px;background:var(--card);border:1px solid var(--ui-border);transition:border-color .15s}
 :root.light .ai-compose{background:#fff;border-color:rgba(15,23,42,.12);box-shadow:0 1px 4px rgba(15,23,42,.06)}
 .ai-compose:focus-within{border-color:#6366f1}
 .ai-compose textarea{display:block;flex:1 1 auto;width:0;min-width:0;min-height:40px;max-height:112px;height:40px;padding:8px 0!important;margin:0;border:0!important;outline:0!important;background:transparent!important;color:var(--tx);font:inherit;font-size:16px;line-height:24px;resize:none;overflow-y:auto;box-shadow:none!important}
 .ai-compose textarea:focus{outline:none!important}
-.ai-compose textarea::placeholder{color:var(--mu);font-size:14.5px}
+.ai-compose textarea::placeholder{color:var(--mu);font-size:14px}
+.ai-mic-btn{flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:0;margin:0;border:1px solid var(--ui-border);border-radius:50%;background:rgba(148,163,184,.12);color:var(--tx);display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s,border-color .15s}
+.ai-mic-btn svg{width:18px;height:18px}
+.ai-mic-btn:active:not(:disabled){transform:scale(.9)}
+.ai-mic-btn.listening{background:#e11d48;border-color:#fb7185;color:#fff;animation:aiMicPulse 1.2s ease-in-out infinite}
+@keyframes aiMicPulse{0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,.55)}50%{box-shadow:0 0 0 8px rgba(244,63,94,0)}}
+.ai-mic-btn:disabled{opacity:.45;cursor:default}
 .ai-send-btn{flex:0 0 42px;width:42px;height:42px;min-height:42px;padding:0;margin:0;border:0;border-radius:50%;background:linear-gradient(135deg,#4f46e5,#6366f1);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .1s,opacity .15s}
 .ai-send-btn svg{width:19px;height:19px}
 .ai-send-btn:active:not(:disabled){transform:scale(.9)}
@@ -1153,7 +1288,7 @@ body.ai-kbd .ai-foot{display:none}
 @media(prefers-reduced-motion:reduce){.ai-msg,.ai-mark,.ai-spin,.ai-dots i{animation:none!important}}`;
 document.head.appendChild(aiStyle);
 bridge().setView(()=>chatMarkup());
-const observer=new MutationObserver(()=>{const tabText=document.querySelector('#v h1')?.textContent;const isAI=tabText==='Expense AI';document.body.classList.toggle('ai-open',isAI);if(!isAI){document.body.classList.remove('ai-kbd');document.body.style.height=''}if(isAI)wireChat()});
+const observer=new MutationObserver(()=>{const tabText=document.querySelector('#v h1')?.textContent;const isAI=tabText==='Expense AI';document.body.classList.toggle('ai-open',isAI);if(!isAI){stopVoice();document.body.classList.remove('ai-kbd');document.body.style.height=''}if(isAI)wireChat()});
 observer.observe(document.getElementById('v')||document.body,{childList:true,subtree:true});
 if(window.visualViewport){
  const baseH=window.innerHeight;
@@ -1167,24 +1302,64 @@ if(window.visualViewport){
  };
  window.visualViewport.addEventListener('resize',onVP);
 }
+function stopVoice(){if(aiRec){try{aiRec.stop()}catch(e){}aiRec=null}if(aiListening){aiListening=false;const m=document.getElementById('aiMic');if(m)m.classList.remove('listening')}}
+function toggleVoice(){
+ if(aiBusy)return;
+ if(aiListening){stopVoice();return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){bridge()?.notify?.('Voice input not supported on this device. Use your keyboard mic.');return}
+ let finalText='';
+ try{
+  const rec=new SR();aiRec=rec;rec.lang='en-IN';rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
+  aiListening=true;
+  const micBtn=document.getElementById('aiMic'),inp=document.getElementById('aiPrompt');
+  if(micBtn)micBtn.classList.add('listening');
+  if(inp)inp.placeholder='Listening… speak now';
+  rec.onresult=e=>{
+   let interim='';finalText='';
+   for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else interim+=t}
+   const box=document.getElementById('aiPrompt');
+   if(box){box.value=(finalText||interim).trim();autoSizePrompt(box)}
+  };
+  rec.onerror=e=>{
+   stopVoice();
+   const b=document.getElementById('aiPrompt');if(b)b.placeholder='Ask, add, edit, or delete…';
+   if(e?.error==='not-allowed'||e?.error==='service-not-allowed')bridge()?.notify?.('Allow microphone permission to use voice add.');
+   else if(e?.error!=='no-speech'&&e?.error!=='aborted')bridge()?.notify?.('Could not capture voice. Please try again.');
+  };
+  rec.onend=()=>{
+   const wasListening=aiListening;aiListening=false;aiRec=null;
+   const m=document.getElementById('aiMic'),b=document.getElementById('aiPrompt');
+   if(m)m.classList.remove('listening');
+   if(b)b.placeholder='Ask, add, edit, or delete…';
+   const spoken=(finalText||b?.value||'').trim();
+   if(wasListening&&spoken&&b){b.value=spoken;sendMessage()}
+  };
+  rec.start();
+ }catch(e){stopVoice();bridge()?.notify?.('Could not start voice input.')}
+}
 function autoSizePrompt(el){if(!el)return;el.style.height='40px';el.style.height=Math.min(el.scrollHeight,112)+'px'}
 function wireChat(){
  const send=document.getElementById('aiSend');
+ const mic=document.getElementById('aiMic');
  const input=document.getElementById('aiPrompt');
  if(input&&!input.dataset.wired){input.dataset.wired='1';input.addEventListener('input',()=>autoSizePrompt(input));input.addEventListener('focus',()=>{setTimeout(()=>{const box=document.getElementById('aiMessages');if(box)box.scrollTop=box.scrollHeight},120)});input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}});autoSizePrompt(input)}
+ if(mic&&!mic.dataset.wired){mic.dataset.wired='1';mic.onclick=toggleVoice}
  if(send&&!send.dataset.wired){send.dataset.wired='1';send.onclick=sendMessage}
  const clear=document.getElementById('aiClear');
- if(clear&&!clear.dataset.wired){clear.dataset.wired='1';clear.onclick=()=>{if(aiBusy)return;pendingAction=null;bridge().saveChat([{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}]);aiSuggestions=shuffleArr(AI_SUGGESTIONS_POOL).slice(0,4);renderChat()}}
+ if(clear&&!clear.dataset.wired){clear.dataset.wired='1';clear.onclick=()=>{if(aiBusy)return;stopVoice();pendingAction=null;bridge().saveChat([{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}]);renderChat()}}
  document.querySelectorAll('.ai-sug-chip').forEach(c=>{if(!c.dataset.wired){c.dataset.wired='1';c.onclick=()=>{const t=c.dataset.suggestion;const inp=document.getElementById('aiPrompt');if(inp){inp.value=t;sendMessage()}}}});
  const confirm=document.getElementById('aiConfirm');
- if(confirm&&!confirm.dataset.wired){confirm.dataset.wired='1';confirm.onclick=()=>{try{const n=bridge().addExpenses(pendingAction.expenses);pendingAction=null;append('assistant',`Saved ${n} expense(s) successfully.`);renderChat()}catch(e){alert(e.message)}}}
+ if(confirm&&!confirm.dataset.wired){confirm.dataset.wired='1';confirm.onclick=()=>{try{if(pendingAction?.type==='delete'){const r=bridge().deleteExpenses(pendingAction.expenses.map(x=>x.id));pendingAction=null;append('assistant',`Deleted ${r.count} expense(s) (${bridge().getData().currency||'₹'}${Number(r.total||0).toLocaleString('en-IN')}). Tap Undo in the toast if needed.`);renderChat()}else if(pendingAction?.type==='edit'){const r=bridge().editExpenses(pendingAction.edits.map(e=>({id:e.id,...e.after})));pendingAction=null;append('assistant',`Updated ${r.count} expense(s). Tap Undo in the toast if needed.`);renderChat()}else{const n=bridge().addExpenses(pendingAction.expenses);pendingAction=null;append('assistant',`Saved ${n} expense(s) successfully.`);renderChat()}}catch(e){alert(e.message)}}}
  const cancel=document.getElementById('aiCancel');if(cancel&&!cancel.dataset.wired){cancel.dataset.wired='1';cancel.onclick=()=>{pendingAction=null;renderChat()}}
+ if(window.__startAIVoice){window.__startAIVoice=false;setTimeout(()=>{if(document.body.classList.contains('ai-open')&&!aiBusy&&!aiListening)toggleVoice()},220)}
 }
 function append(role,text){const h=history();h.push({role,text:String(text).slice(0,5000)});bridge().saveChat(h.slice(-20))}
 function startThinking(){thinkingIndex=0;clearInterval(thinkingTimer);thinkingTimer=setInterval(()=>{thinkingIndex=(thinkingIndex+1)%thinkingPhrases.length;const label=document.getElementById('aiThinkingText');if(label)label.textContent=thinkingPhrases[thinkingIndex]},2200)}
 function stopThinking(){clearInterval(thinkingTimer);thinkingTimer=null}
 function renderChat(){const v=document.getElementById('v');if(v)v.innerHTML=chatMarkup();wireChat();const box=document.getElementById('aiMessages');if(box)box.scrollTop=box.scrollHeight}
 async function sendMessage(){
+ stopVoice();
  const input=document.getElementById('aiPrompt'),text=input?.value.trim();if(!text||aiBusy)return;
  aiBusy=true;append('user',text);renderChat();startThinking();
  try{
@@ -1193,7 +1368,8 @@ async function sendMessage(){
   const byMonth={},byCategory={},byMonthCategory={};
   for(const e of all){const m=String(e.date||'').slice(0,7),cat=e.category||'Other',amt=Number(e.amount)||0;byMonth[m]=(byMonth[m]||0)+amt;byCategory[cat]=(byCategory[cat]||0)+amt;byMonthCategory[m]??={};byMonthCategory[m][cat]=(byMonthCategory[m][cat]||0)+amt;}
   const terms=text.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2);
-  const matches=all.filter(e=>terms.some(t=>String(e.item||'').toLowerCase().includes(t)||String(e.category||'').toLowerCase().includes(t))).slice(-80);
+  const nums=(text.match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(n=>n>0);
+  const matches=all.filter(e=>terms.some(t=>String(e.item||'').toLowerCase().includes(t)||String(e.category||'').toLowerCase().includes(t)||String(e.payment||'').toLowerCase().includes(t)||String(e.date||'').includes(t))||nums.some(n=>Math.abs(Number(e.amount)-n)<0.01)).slice(-100);
   const detailMap=new Map();[...all.slice(-120),...matches].forEach(e=>detailMap.set(String(e.id),e));
   const details=[...detailMap.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const key=String(data.today).slice(0,7),monthAdded=(data.moneyIn||[]).filter(x=>String(x.date||'').startsWith(key)).reduce((n,x)=>n+(Number(x.amount)||0),0),monthSpent=byMonth[key]||0,opening=data.balanceMonths?.[key]?.opening;const context={today:data.today,currency:data.currency,categories:data.categories,budgets:data.budgets,allTimeExpenseCount:all.length,monthlyTotals:byMonth,categoryTotals:byCategory,monthlyCategoryTotals:byMonthCategory,currentMonthStartingBalance:opening??null,currentMonthMoneyAdded:monthAdded,currentMonthExpenses:monthSpent,currentMonthNetSavings:monthAdded-monthSpent,currentMonthRemainingBalance:opening==null?null:Number(opening)+monthAdded-monthSpent,moneyAddedRecords:(data.moneyIn||[]).filter(x=>String(x.date||'').startsWith(key)),recentAndMatchingExpenseDetails:details};
@@ -1201,13 +1377,31 @@ async function sendMessage(){
   const prompt=`You are the user's expense-tracker assistant. Use ONLY the supplied records and calculated summaries for factual financial answers. Never invent totals. Treat currentMonthStartingBalance as the manually entered total bank-and-cash balance at the start of this month; calculate currentMonthRemainingBalance as starting balance plus money received minus expenses. Treat moneyAddedRecords as occasional additions such as money from parents, not salary. Never infer bank-wise balances. IMPORTANT: When analyzing top spending categories, trends, or weekly comparisons, EXCLUDE fixed recurring expenses: Rent, Water Charge, and EB (electricity bill). These are fixed costs that don't reflect discretionary spending patterns. Focus analysis on variable expenses like Food, Transport, Shopping, Entertainment, etc. The current date is ${data.today}; currency is ${data.currency}. Expense context: ${JSON.stringify(context)}.
 Conversation:
 ${conversation}
-Return ONLY valid JSON: {"reply":"concise natural answer","action":{"type":"none"|"add_expenses","expenses":[{"item":"description","amount":number,"category":"exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}]}}.
-For analysis, use the complete monthly/category summaries. For individual old transactions, use only supplied matching/recent details and say if unavailable. For adding expenses, extract every clearly stated item and positive amount, use today's date if no date is specified, choose an existing category or Other, and request confirmation through add_expenses. Never save directly. If details are unclear, ask a short question and set action.type to none. Never edit or delete existing records.`;
+Return ONLY valid JSON: {"reply":"concise natural answer","action":{"type":"none"|"add_expenses"|"edit_expenses"|"delete_expenses","expenses":[{"item":"description","amount":number,"category":"exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"edits":[{"id":"exact existing expense id","item":"optional new description","amount":number,"category":"optional exact category","date":"YYYY-MM-DD","payment":"UPI|Cash|Card|"}],"ids":["exact existing expense id"]}}.
+For analysis, use the complete monthly/category summaries. For individual transactions, use only supplied matching/recent details and say if unavailable. For adding expenses, extract every clearly stated item and positive amount, use today's date if no date is specified, choose an existing category or Other, and request confirmation through action.type="add_expenses". For editing/updating expenses (changing amount, item name, category, date, or payment mode), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="edit_expenses" with "edits" containing each record's exact "id" and ONLY the fields that should change (omit unchanged fields) so the user can confirm before updating. For deleting expenses (by item, date, or amount), find the exact matching record(s) in recentAndMatchingExpenseDetails and return action.type="delete_expenses" with their exact "ids" array so the user can confirm before deletion. Never invent IDs. If criteria match nothing, say so and set action.type="none". If multiple records match ambiguously and the user did not specify clearly, list them briefly and ask which one with action.type="none". Never save, edit, or delete directly.`;
   const result=await model.generateContent(prompt),raw=result.response.text();
   let parsed;try{parsed=JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(e){throw new Error('The AI response could not be read. Please try again.')};
   const reply=String(parsed.reply||'I could not interpret that request.').slice(0,4000);
   if(parsed.action?.type==='add_expenses'&&Array.isArray(parsed.action.expenses)&&parsed.action.expenses.length){
-   pendingAction={expenses:parsed.action.expenses.map(x=>({item:String(x.item||'Expense'),amount:Number(x.amount),category:data.categories.includes(x.category)?x.category:'Other',date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:data.today,payment:['UPI','Cash','Card'].includes(x.payment)?x.payment:''})).filter(x=>x.amount>0)};
+   pendingAction={type:'add',expenses:parsed.action.expenses.map(x=>({item:String(x.item||'Expense'),amount:Number(x.amount),category:data.categories.includes(x.category)?x.category:'Other',date:/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))?x.date:data.today,payment:['UPI','Cash','Card'].includes(x.payment)?x.payment:''})).filter(x=>x.amount>0)};
+  }else if(parsed.action?.type==='edit_expenses'&&Array.isArray(parsed.action.edits)&&parsed.action.edits.length){
+   const byId=new Map(all.map(x=>[String(x.id),x]));
+   const edits=[];
+   for(const e of parsed.action.edits){
+    const before=byId.get(String(e?.id??''));if(!before)continue;
+    const after={};
+    if(e.item!==undefined){const v=String(e.item||'').trim().slice(0,100);if(v&&v!==before.item)after.item=v}
+    if(e.amount!==undefined){const v=Number(e.amount);if(Number.isFinite(v)&&v>0&&Math.abs(v-Number(before.amount))>1e-9)after.amount=v}
+    if(e.category!==undefined&&data.categories.includes(e.category)&&e.category!==before.category)after.category=e.category;
+    if(e.date!==undefined&&/^\d{4}-\d{2}-\d{2}$/.test(String(e.date))&&e.date!==before.date)after.date=String(e.date);
+    if(e.payment!==undefined&&['UPI','Cash','Card',''].includes(e.payment)&&e.payment!==(before.payment||''))after.payment=e.payment;
+    if(Object.keys(after).length)edits.push({id:String(before.id),before,after});
+   }
+   if(edits.length)pendingAction={type:'edit',edits};
+  }else if(parsed.action?.type==='delete_expenses'&&Array.isArray(parsed.action.ids)&&parsed.action.ids.length){
+   const idSet=new Set(parsed.action.ids.map(String));
+   const found=all.filter(x=>idSet.has(String(x.id)));
+   if(found.length)pendingAction={type:'delete',expenses:found};
   }
   append('assistant',reply);
  }catch(e){

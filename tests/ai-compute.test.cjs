@@ -120,6 +120,9 @@ test('router handles local queries and skips mutations', () => {
   assert.equal(C.tryLocalAnswer('How many times did I buy chai all time?', SAMPLE)?.id, 'Q7');
   assert.equal(C.tryLocalAnswer('Which payment mode do I use most?', SAMPLE)?.id, 'PAY');
   assert.equal(C.tryLocalAnswer('Add ₹120 for petrol', SAMPLE), null);
+  assert.equal(C.tryLocalAnswer('I spend 50 on chips, 30 on dinner', SAMPLE), null);
+  assert.equal(C.tryLocalAnswer('I spent 50 on food and 30 on snacks', SAMPLE), null);
+  assert.equal(C.tryLocalAnswer('50 on chips, 30 on dinner', SAMPLE), null);
   assert.equal(C.tryLocalAnswer('Delete today lunch ₹200', SAMPLE), null);
   assert.equal(C.tryLocalAnswer('Change petrol from 100 to 150', SAMPLE), null);
   assert.equal(C.tryLocalAnswer('What is the price of petrol in Chennai?', SAMPLE), null);

@@ -878,9 +878,12 @@
     const q = String(question || '').trim();
     if (!q) return null;
     const low = q.toLowerCase();
-    // Never intercept add/edit/delete/update/remove mutation commands
-    if (/^(add|log|spent|paid|bought|edit|change|update|move|delete|remove|drop|undo)\b/.test(low)) return null;
+    const isQuestion = /\?|\b(how much|how many|what did|when did|which|where did|who)\b/.test(low);
+    // Never intercept add/edit/delete/update/remove or bulk expense logging commands
+    if (/^(add|log|spend|spent|paid|bought|edit|change|update|move|delete|remove|drop|undo)\b/.test(low)) return null;
+    if (!isQuestion && /\b(i|we)\s+(spend|spent|paid|bought|added|got)\b/.test(low)) return null;
     if (/\b(delete|remove|edit|change|update)\b/.test(low) && /\d/.test(low)) return null;
+    if ((low.match(/\d+(?:\.\d+)?\s*(?:on|for)\s+[a-z]/g) || []).length >= 2) return null;
 
     const cats = data?.categories || [];
     const cat = findCategoryInText(q, cats);

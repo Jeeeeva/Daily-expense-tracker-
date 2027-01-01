@@ -356,7 +356,53 @@ body:has(#nav button[data-tab="Reports"].on) main#v,
 body:has(.cat-mgr-list) main#v{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))!important}
 body:has(#nav button[data-tab="Settings"].on) main#v{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}
 body:has(#nav button[data-tab="AI"].on) main#v{padding-bottom:0!important}
-</style></head><body><div id="splash"><img src="icon.png" alt="Daily Expense Tracker"><div>Daily Expense Tracker</div></div><main id="v"></main><div id="toast"></div><nav id="nav"></nav><button id="aiGreet" class="ai-greet" type="button" data-tab="AI" aria-label="Hi buddy — Open Expense AI" hidden><i class="ai-greet-dot" aria-hidden="true"></i><span>Hi buddy!</span></button><button id="addFab" class="ai-fab" data-tab="AI" aria-label="Open Expense AI" title="Expense AI" hidden><img src="assets/expense-ai-robot.jpg" alt=""></button><dialog id="dlg"></dialog><input id="file" type="file" accept=".csv,text/csv" hidden>
+.settings-head{display:flex;align-items:center;justify-content:space-between;position:relative;gap:12px}
+.settings-head h1{margin:0}
+.vault-hotspot{width:68px;height:48px;min-width:68px;min-height:48px;padding:0;margin:0;border:0;border-radius:12px;background:transparent!important;box-shadow:none!important;color:transparent;cursor:default;-webkit-tap-highlight-color:transparent;touch-action:manipulation;flex:0 0 68px}
+.vault-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.vault-head-left{display:flex;align-items:center;gap:10px;min-width:0}
+.vault-head h1{margin:0;font-size:22px;line-height:1.2}
+.vault-lock-btn{min-height:40px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--ui-border);background:rgba(255,255,255,.05);color:var(--tx);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;width:auto;margin:0}
+:root.light .vault-lock-btn{background:#f1f5f9;border-color:rgba(15,23,42,.1);color:#0f172a}
+.vault-lock-btn svg{width:16px;height:16px}
+.vault-hero{padding:18px;border-radius:18px;background:linear-gradient(135deg,#1e1b4b,#0f172a 70%);border:1px solid rgba(129,140,248,.28);margin-bottom:14px}
+:root.light .vault-hero{background:linear-gradient(135deg,#eef2ff,#e0e7ff 70%);border-color:rgba(79,70,229,.22)}
+.vault-kicker{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc}
+:root.light .vault-kicker{color:#4f46e5}
+.vault-bal{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:6px 0 12px;font-variant-numeric:tabular-nums;color:var(--tx)}
+.vault-pills{display:flex;flex-wrap:wrap;gap:8px}
+.vault-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.vault-pill.save{background:rgba(16,185,129,.16);color:#34d399}
+.vault-pill.spend{background:rgba(244,63,94,.16);color:#fb7185}
+:root.light .vault-pill.save{background:#ecfdf5;color:#059669}
+:root.light .vault-pill.spend{background:#fff1f2;color:#e11d48}
+.vault-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.vault-actions button{min-height:48px;border-radius:14px;font-size:14px;font-weight:700;margin:0}
+.vault-btn-save{background:#059669!important;color:#fff!important;border:0}
+.vault-btn-spend{background:#e11d48!important;color:#fff!important;border:0}
+.vault-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.vault-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-radius:14px;background:var(--card);border:1px solid var(--ui-border);text-align:left;width:100%;margin:0;color:var(--tx)}
+:root.light .vault-item{background:#fff;border-color:rgba(15,23,42,.08)}
+.vault-item-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.vault-item-meta b{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vault-item-meta small{font-size:12px;color:var(--mu)}
+.vault-item-amt{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vault-item-amt.save{color:#34d399}
+.vault-item-amt.spend{color:#fb7185}
+:root.light .vault-item-amt.save{color:#059669}
+:root.light .vault-item-amt.spend{color:#e11d48}
+.vault-pin-card{padding:22px 18px;border-radius:18px;background:var(--card);border:1px solid var(--ui-border);text-align:center;margin-top:8px}
+.vault-pin-card h2{margin:0 0 6px;font-size:20px}
+.vault-pin-card p{margin:0 0 16px;font-size:13.5px;color:var(--mu);line-height:1.45}
+.vault-pin-input{width:100%;max-width:200px;margin:0 auto 14px;display:block;text-align:center;font-size:24px;letter-spacing:10px;font-weight:700;padding:10px 12px;border-radius:12px;border:1px solid var(--ui-border);background:rgba(255,255,255,.04);color:var(--tx)}
+:root.light .vault-pin-input{background:#f8fafc;border-color:rgba(15,23,42,.14);color:#0f172a}
+.vault-sec-note{font-size:12px;color:var(--mu);line-height:1.45;margin:10px 0 0;text-align:center}
+.vault-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.vault-tools button{min-height:44px;border-radius:12px;font-size:13px;font-weight:600;margin:0;border:1px solid var(--ui-border);background:rgba(255,255,255,.04);color:var(--tx)}
+:root.light .vault-tools button{background:#f1f5f9;border-color:rgba(15,23,42,.1);color:#0f172a}
+.vault-tools .vault-danger{color:#fb7185;border-color:rgba(244,63,94,.32)}
+:root.light .vault-tools .vault-danger{color:#e11d48;background:#fff1f2}
+</style></head><body><div id="splash"><img src="icon.png" alt="Daily Expense Tracker"><div>Daily Expense Tracker</div></div><main id="v"></main><div id="toast"></div><nav id="nav"></nav><button id="aiGreet" class="ai-greet" type="button" data-tab="AI" aria-label="Hi buddy — Open Expense AI" hidden><i class="ai-greet-dot" aria-hidden="true"></i><span>Hi buddy!</span></button><button id="addFab" class="ai-fab" data-tab="AI" aria-label="Open Expense AI" title="Expense AI" hidden><img src="assets/expense-ai-robot.jpg" alt=""></button><dialog id="dlg"></dialog><input id="file" type="file" accept=".csv,text/csv" hidden><input id="vaultFile" type="file" accept=".json,application/json" hidden>
 <script src="recurring-utils.js"></script>
 <script src="ai-compute.js"></script>
 <script>
@@ -483,8 +529,8 @@ d.returnValue='';d.onclose=()=>{
  }
  save();show()
 };d.showModal()}
-function show(anim){const v=$('v');v.className='';v.innerHTML=views[tab]();if(anim){void v.offsetWidth;v.className='in';scrollTo(0,0)}document.documentElement.className=D.light?'light':'';$('nav').style.display=tab==='Add'?'none':'';$('addFab').hidden=!appStarted||tab==='Add'||tab==='AI';
-$('nav').innerHTML=[['Home','Home'],['History','History'],['Reports','Insights'],['Settings','Settings']].map(([t,label])=>`<button data-tab="${t}" class="${t===tab?'on':''}">${svg(t==='Settings'?I.gear:I[t])}<span>${label}</span></button>`).join('');if(typeof updateCloudPanel==='function')updateCloudPanel()}
+function show(anim){const v=$('v');v.className='';v.innerHTML=views[tab]();if(anim){void v.offsetWidth;v.className='in';scrollTo(0,0)}document.documentElement.className=D.light?'light':'';$('nav').style.display=tab==='Add'?'none':'';$('addFab').hidden=!appStarted||tab==='Add'||tab==='AI'||tab==='Vault';
+$('nav').innerHTML=[['Home','Home'],['History','History'],['Reports','Insights'],['Settings','Settings']].map(([t,label])=>`<button data-tab="${t}" class="${t===tab||(t==='Settings'&&tab==='Vault')?'on':''}">${svg(t==='Settings'?I.gear:I[t])}<span>${label}</span></button>`).join('');if(typeof updateCloudPanel==='function')updateCloudPanel()}
 let timer;function toast(m,u){clearTimeout(timer);$('toast').innerHTML=`<div class="card row">${esc(m)}${u?'<button data-act="undo">Undo</button>':''}</div>`;timer=setTimeout(()=>$('toast').innerHTML='',4000)}
 async function remind(){const LN=window.Capacitor&&Capacitor.Plugins.LocalNotifications;if(!LN)return;try{
 const old=[1,...(D.tasks||[]).map(t=>t.id)];await LN.cancel({notifications:old.map(id=>({id}))});delete D.tasks;save();note='';
@@ -517,7 +563,7 @@ else if(d.act=='save'){const amt=+f.amt;if(!(amt>0))return toast('Enter an amoun
 const x={id:f.id||String(Date.now()),amt,item:f.item.trim()||f.bike||f.cat,...(f.bike&&{bike:f.bike}),cat:f.cat,pay:f.pay,date:f.date||day()};
 if(f.item.trim())D.learn[f.item.trim().toLowerCase()]=f.cat;D.e=D.e.filter(y=>y.id!=x.id).concat(x);save();tab=f.bike?'Bike':'Home';show(true);toast('Saved '+inr(amt),true)}
 else if(d.act=='del'){undoType='expenses';undo=JSON.stringify(D.e);D.e=D.e.filter(y=>y.id!=f.id);save();tab='History';show(true);toast('Deleted',true)}
-else if(d.act=='undo'){if(undoType==='moneyIn'){D.moneyIn=JSON.parse(undo)}else{D.e=JSON.parse(undo)}save();$('toast').innerHTML='';show()}
+else if(d.act=='undo'){if(undoType==='vault'){saveVaultData(JSON.parse(undo))}else if(undoType==='moneyIn'){D.moneyIn=JSON.parse(undo);save()}else{D.e=JSON.parse(undo);save()}$('toast').innerHTML='';show()}
 else if(d.act=='dark'){D.light=!D.light;save();show()}
 else if(d.act=='remind'){D.remind=!D.remind;save();await remind();show()}
 else if(d.act=='export')exportCsv();
@@ -618,7 +664,7 @@ views.Settings=function(){
  const todayUsed=D.limit?Math.min(100,Math.round(t/D.limit*100)):0;
  const sRow=(attr,icSvg,title,sub,cls='')=>`<button ${attr}><span class="sm-left"><span class="sm-ic${cls?' '+cls:''}" aria-hidden="true">${icSvg}</span><span class="sm-txt"><b>${title}</b><small>${sub}</small></span></span><span class="sm-chev" aria-hidden="true">›</span></button>`;
  const sv=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
- return `<h1>Settings</h1>
+ return `<div class="settings-head"><h1>Settings</h1><button type="button" class="vault-hotspot" data-vault-tap="1" aria-hidden="true" tabindex="-1"></button></div>
 <div class="settings-quick">
  <button class="settings-quick-card balance-card" data-open="startingBalance">
   <div class="sq-header"><span class="sq-icon" aria-hidden="true">${sv('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')}</span><div class="sq-info"><span class="sq-label">Monthly Starting Balance</span><span class="sq-value">${opening===null?'Not set':inr(opening)}</span><span class="sq-hint">Total available money for this month</span></div><span class="sq-arrow">›</span></div>
@@ -977,6 +1023,210 @@ window.__nativeAppCheckReady=(async()=>{
 })();
 window.__nativeAppCheckReady.catch(e=>console.error('Native App Check initialization failed',e));
 initFirebaseCloud().catch(e=>console.warn('Cloud backup initialisation unavailable',e));
+
+/* Private Vault: strictly isolated on-device ledger (never shared with Home, History, Insights, AI, or cloud backup). */
+const VAULT_KEY='exp_vault',VAULT_META_KEY='exp_vault_meta';
+let vaultUnlocked=false,vaultTapCount=0,vaultTapTimer=null;
+function loadVaultData(){
+ try{
+  const raw=localStorage.getItem(VAULT_KEY);
+  const arr=raw?JSON.parse(raw):[];
+  return Array.isArray(arr)?arr.filter(x=>x&&typeof x==='object'&&x.id!==undefined&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&(x.type==='save'||x.type==='spend')&&validDate(x.date)):[];
+ }catch(e){return []}
+}
+function saveVaultData(arr){
+ try{localStorage.setItem(VAULT_KEY,JSON.stringify(Array.isArray(arr)?arr:[]))}catch(e){toast('Could not save vault data.')}
+}
+function loadVaultMeta(){
+ try{
+  const raw=localStorage.getItem(VAULT_META_KEY);
+  const obj=raw?JSON.parse(raw):{};
+  return obj&&typeof obj==='object'?obj:{};
+ }catch(e){return {}}
+}
+function saveVaultMeta(obj){
+ try{localStorage.setItem(VAULT_META_KEY,JSON.stringify(obj||{}))}catch(e){}
+}
+async function hashVaultPin(pin,salt){
+ const input=String(salt)+':'+String(pin);
+ if(window.crypto&&window.crypto.subtle&&window.TextEncoder){
+  const buf=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ let h=2166136261;
+ for(let i=0;i<input.length;i++){h^=input.charCodeAt(i);h=Math.imul(h,16777619)}
+ return 'fb-'+(h>>>0).toString(16);
+}
+function vaultLockIcon(){
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+}
+function vaultHeader(showLock){
+ return `<div class="vault-head"><div class="vault-head-left"><button class="sub-back" data-tab="Settings" aria-label="Back to Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><h1>Private Vault</h1></div>${showLock?`<button type="button" class="vault-lock-btn" data-vault-act="lock">${vaultLockIcon()}<span>Lock</span></button>`:''}</div>`;
+}
+views.Vault=function(){
+ const meta=loadVaultMeta();
+ const hasPin=Boolean(meta.pinHash&&meta.pinSalt);
+ // 1. First-open optional PIN setup
+ if(!hasPin&&!meta.pinSkipped&&!vaultUnlocked){
+  return `${vaultHeader(false)}<div class="vault-pin-card"><h2>Protect your Vault</h2><p>Set an optional 4-digit PIN. Your vault stays strictly on this phone and never appears in Home, History, Insights, or Expense AI.</p><input id="vaultPinSet" class="vault-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off"><button type="button" class="primary" data-vault-act="setPin">Set 4-digit PIN</button><button type="button" class="secondary" style="width:100%;margin-top:8px" data-vault-act="skipPin">Skip for now</button></div>`;
+ }
+ // 2. Locked PIN screen
+ if(hasPin&&!vaultUnlocked){
+  return `${vaultHeader(false)}<div class="vault-pin-card"><h2>Vault Locked</h2><p>Enter your 4-digit PIN to view your hidden entries.</p><input id="vaultPinEnter" class="vault-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off"><button type="button" class="primary" data-vault-act="unlock">Unlock Vault</button></div>`;
+ }
+ // 3. Unlocked Private Vault dashboard
+ const items=loadVaultData().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
+ const saved=items.filter(x=>x.type==='save').reduce((n,x)=>n+Number(x.amount||0),0);
+ const spent=items.filter(x=>x.type==='spend').reduce((n,x)=>n+Number(x.amount||0),0);
+ const net=saved-spent;
+ const rowsHtml=items.length?items.map(x=>`<button type="button" class="vault-item" data-vault-edit="${esc(x.id)}"><span class="vault-item-meta"><b>${esc(x.note||(x.type==='save'?'Savings':'Hidden expense'))}</b><small>${esc(x.tag||(x.type==='save'?'Savings':'Private'))} · ${esc(x.date)}</small></span><span class="vault-item-amt ${x.type}">${x.type==='save'?'+':'−'}${inr(Number(x.amount))}</span></button>`).join(''):'<div class="card sub-empty"><span class="mu">No hidden entries yet.</span></div>';
+ return `${vaultHeader(hasPin)}
+ <div class="vault-hero">
+  <div class="vault-kicker">Private Vault Balance</div>
+  <div class="vault-bal">${inr(net)}</div>
+  <div class="vault-pills">
+   <span class="vault-pill save">+ ${inr(saved)} Saved</span>
+   <span class="vault-pill spend">− ${inr(spent)} Spent</span>
+  </div>
+ </div>
+ <div class="vault-actions">
+  <button type="button" class="vault-btn-save" data-vault-add="save">+ Add Savings</button>
+  <button type="button" class="vault-btn-spend" data-vault-add="spend">+ Add Expense</button>
+ </div>
+ <h3>Hidden entries</h3>
+ <div class="vault-list">${rowsHtml}</div>
+ <h3>Vault controls</h3>
+ <div class="vault-tools">
+  <button type="button" data-vault-act="changePin">${hasPin?'Change PIN':'Set 4-digit PIN'}</button>
+  ${hasPin?`<button type="button" data-vault-act="removePin">Remove PIN</button>`:`<button type="button" data-vault-act="export">Export JSON</button>`}
+  ${hasPin?`<button type="button" data-vault-act="export">Export JSON</button>`:''}
+  <button type="button" data-vault-act="import">Import JSON</button>
+  <button type="button" class="vault-danger" data-vault-act="clear">Clear Vault</button>
+ </div>
+ <p class="vault-sec-note">Stored strictly on this device in isolated storage. Never sent to Expense AI or cloud backup.</p>`;
+};
+function openVaultEntryDialog(mode,editId){
+ const list=loadVaultData();
+ const existing=editId?list.find(x=>String(x.id)===String(editId)):null;
+ const type=existing?existing.type:(mode==='save'?'save':'spend');
+ const title=existing?(type==='save'?'Edit Savings':'Edit Hidden Expense'):(type==='save'?'Add Savings':'Add Hidden Expense');
+ const d=$('dlg');
+ d.innerHTML=`<form method="dialog"><h3>${title}</h3><label>Amount (${esc(D.cur||'₹')})<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" value="${existing?esc(existing.amount):''}" placeholder="0" required></label><label>Note<input name="note" value="${existing?esc(existing.note||''):''}" placeholder="${type==='save'?'Emergency fund, gift, etc.':'Private purchase'}"></label><label>Tag (optional)<input name="tag" value="${existing?esc(existing.tag||''):''}" placeholder="${type==='save'?'Savings':'Private'}"></label><label>Date<input name="date" type="date" value="${existing?esc(existing.date):day()}" required></label><div class="row" style="gap:8px;margin-top:12px">${existing?`<button type="button" class="secondary" id="vaultDelBtn" style="color:#fb7185;border-color:rgba(244,63,94,.35)">Delete</button>`:''}<button type="button" class="secondary" onclick="$('dlg').close()">Cancel</button><button type="submit" class="primary">Save</button></div></form>`;
+ const delBtn=d.querySelector('#vaultDelBtn');
+ if(delBtn&&existing){delBtn.onclick=()=>{undoType='vault';undo=JSON.stringify(list);saveVaultData(list.filter(x=>String(x.id)!==String(existing.id)));d.close();show();toast('Vault entry deleted',true)}}
+ d.onsubmit=ev=>{
+  ev.preventDefault();
+  const amt=Number(d.querySelector('[name=amount]').value);
+  const dt=String(d.querySelector('[name=date]').value||'').trim();
+  if(!(amt>0)||!Number.isFinite(amt))return toast('Enter a valid amount.');
+  if(!validDate(dt))return toast('Enter a valid date.');
+  const entry={
+   id:existing?String(existing.id):'v-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
+   type,
+   amount:Math.round(amt*100)/100,
+   note:String(d.querySelector('[name=note]').value||'').trim().slice(0,100),
+   tag:String(d.querySelector('[name=tag]').value||'').trim().slice(0,40),
+   date:dt
+  };
+  const next=list.filter(x=>String(x.id)!==entry.id).concat(entry);
+  saveVaultData(next);
+  d.close();
+  show();
+  toast(existing?'Vault entry updated':'Saved to Private Vault');
+ };
+ d.showModal();
+}
+function openVaultPinDialog(isRemove){
+ const d=$('dlg');
+ d.innerHTML=`<form method="dialog"><h3>${isRemove?'Remove 4-digit PIN':'Set new 4-digit PIN'}</h3>${isRemove?'<p class="mu">Your vault will open without a PIN after this.</p>':`<label>New 4-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="off" required></label>`}<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="secondary" onclick="$('dlg').close()">Cancel</button><button type="submit" class="primary">${isRemove?'Remove':'Save PIN'}</button></div></form>`;
+ d.onsubmit=async ev=>{
+  ev.preventDefault();
+  if(isRemove){saveVaultMeta({pinSkipped:true});vaultUnlocked=true;d.close();show();toast('Vault PIN removed');return}
+  const pin=String(d.querySelector('[name=pin]').value||'').trim();
+  if(!/^\d{4}$/.test(pin))return toast('Enter exactly 4 digits.');
+  const salt=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+  const hash=await hashVaultPin(pin,salt);
+  saveVaultMeta({pinHash:hash,pinSalt:salt,pinSkipped:false});
+  vaultUnlocked=true;
+  d.close();
+  show();
+  toast('Vault PIN updated');
+ };
+ d.showModal();
+}
+document.addEventListener('click',async e=>{
+ const target=e.target.closest('[data-vault-tap],[data-vault-act],[data-vault-add],[data-vault-edit]');
+ if(!target)return;
+ if(target.dataset.vaultTap){
+  clearTimeout(vaultTapTimer);
+  vaultTapCount++;
+  if(vaultTapCount>=6){
+   vaultTapCount=0;
+   vaultTapTimer=null;
+   tab='Vault';
+   show(true);
+  }else{
+   vaultTapTimer=setTimeout(()=>{vaultTapCount=0;vaultTapTimer=null},3000);
+  }
+  return;
+ }
+ if(target.dataset.vaultAdd){openVaultEntryDialog(target.dataset.vaultAdd,null);return}
+ if(target.dataset.vaultEdit){openVaultEntryDialog(null,target.dataset.vaultEdit);return}
+ const act=target.dataset.vaultAct;
+ if(act==='skipPin'){saveVaultMeta({...loadVaultMeta(),pinSkipped:true});vaultUnlocked=true;show();return}
+ if(act==='setPin'){
+  const pin=String($('vaultPinSet')?.value||'').trim();
+  if(!/^\d{4}$/.test(pin))return toast('Enter exactly 4 digits.');
+  const salt=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+  const hash=await hashVaultPin(pin,salt);
+  saveVaultMeta({pinHash:hash,pinSalt:salt,pinSkipped:false});
+  vaultUnlocked=true;
+  show();
+  toast('Vault PIN enabled');
+  return;
+ }
+ if(act==='unlock'){
+  const pin=String($('vaultPinEnter')?.value||'').trim();
+  if(!/^\d{4}$/.test(pin))return toast('Enter your 4-digit PIN.');
+  const meta=loadVaultMeta();
+  const hash=await hashVaultPin(pin,meta.pinSalt||'');
+  if(hash===meta.pinHash){vaultUnlocked=true;show()}else{const inp=$('vaultPinEnter');if(inp){inp.value='';inp.focus()}toast('Incorrect PIN.')}
+  return;
+ }
+ if(act==='lock'){vaultUnlocked=false;show();toast('Vault locked');return}
+ if(act==='changePin'){openVaultPinDialog(false);return}
+ if(act==='removePin'){openVaultPinDialog(true);return}
+ if(act==='export'){
+  const payload=JSON.stringify({app:'Private Vault',schemaVersion:1,exportedAt:new Date().toISOString(),entries:loadVaultData()},null,2);
+  try{const {Filesystem,Share}=Capacitor.Plugins;const r=await Filesystem.writeFile({path:'private-vault-'+day()+'.json',data:payload,directory:'CACHE',encoding:'utf8'});await Share.share({files:[r.uri]})}
+  catch(err){const blob=new Blob([payload],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='private-vault-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+  return;
+ }
+ if(act==='import'){$('vaultFile')?.click();return}
+ if(act==='clear'){
+  if(confirm('Clear all Private Vault entries? Your main expenses will not be affected.')){
+   const prev=loadVaultData();
+   undoType='vault';undo=JSON.stringify(prev);
+   saveVaultData([]);
+   show();
+   toast('Vault cleared',true);
+  }
+  return;
+ }
+});
+$('vaultFile')?.addEventListener('change',async e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ try{
+  const parsed=JSON.parse(await f.text());
+  const rows=Array.isArray(parsed)?parsed:(Array.isArray(parsed?.entries)?parsed.entries:[]);
+  const valid=rows.filter(x=>x&&typeof x==='object'&&x.id!==undefined&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&(x.type==='save'||x.type==='spend')&&validDate(x.date));
+  if(!valid.length)return toast('No valid vault entries found.');
+  saveVaultData(valid);
+  show();
+  toast('Imported '+valid.length+' vault entries');
+ }catch(err){toast('Could not import vault file.')}
+ finally{e.target.value=''}
+});
 
 /* Expense AI bridge: keeps database operations inside the app, never inside the model. */
 let aiSessionChat=[{role:'assistant',text:"Hi, I am your Expense AI. Let me know how I can help you."}];
